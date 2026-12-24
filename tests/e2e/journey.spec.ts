@@ -99,6 +99,9 @@ test("a café registers, is approved, takes a table order and bills it", async (
     const admin = await signIn(browser, E2E_ADMIN.email, E2E_ADMIN.password);
     await admin.goto(`/admin/cafes?q=${encodeURIComponent(CAFE)}`);
     await admin.getByRole("link", { name: CAFE }).first().click();
+    await admin.getByRole("link", { name: "Manage features" }).click();
+    await expect(admin.getByRole("heading", { name: /Basic features/ })).toBeVisible();
+    await expect(admin.getByText("Always included")).toBeVisible();
     await admin.getByRole("switch", { name: "UPI payments" }).click();
     await expect(admin.getByRole("switch", { name: "UPI payments" })).toHaveAttribute("aria-checked", "true");
     await admin.context().close();
@@ -183,5 +186,92 @@ test("a café registers, is approved, takes a table order and bills it", async (
   await test.step("the number the guest gave is saved under Guests", async () => {
     await owner.goto("/dashboard/guests");
     await expect(owner.getByText(`+91${GUEST_PHONE}`)).toBeVisible();
+  });
+
+  await test.step("staff switch a dish off when it runs out, and back on", async () => {
+    await owner.goto("/dashboard/orders");
+    await owner.getByRole("button", { name: "Stock" }).click();
+    await expect(owner.getByRole("heading", { name: "Stock" })).toBeVisible();
+    await owner.getByRole("switch", { name: "Benne Dose available" }).click();
+    await expect(owner.getByText("Benne Dose is marked sold out")).toBeVisible();
+    await expect(owner.getByText("Sold out", { exact: true }).first()).toBeVisible();
+    await shot(owner, "stock-panel");
+    await owner.getByRole("switch", { name: "Benne Dose available" }).click();
+    await expect(owner.getByText("Benne Dose is back on the menu")).toBeVisible();
+  });
+
+  await test.step("taking an order is a page of its own, and choosing a table is optional", async () => {
+    await owner.goto("/dashboard/orders");
+    await owner.getByRole("link", { name: "New order" }).click();
+    await owner.waitForURL("**/dashboard/orders/new");
+    await expect(owner.getByRole("heading", { name: "New order" })).toBeVisible();
+    // No side menu on this page: the menu gets the whole width, and nothing is a pop-up.
+    await expect(owner.getByRole("navigation", { name: "Dashboard" })).toHaveCount(0);
+    await expect(owner.getByRole("dialog")).toHaveCount(0);
+    // First, with a table.
+    await owner.getByLabel(/^Table/).selectOption({ index: 1 });
+    await owner.getByRole("button", { name: "Add Benne Dose" }).click();
+    await shot(owner, "new-order-page");
+    await owner.getByRole("button", { name: "Send to kitchen" }).click();
+    await owner.waitForURL("**/dashboard/orders");
+    // Then with no table at all.
+    await owner.getByRole("link", { name: "New order" }).click();
+    await owner.waitForURL("**/dashboard/orders/new");
+    await owner.getByRole("button", { name: "Add Benne Dose" }).click();
+    await owner.getByRole("button", { name: "Place order (no table)" }).click();
+    await owner.waitForURL("**/dashboard/orders");
+  });
+
+  await test.step("room service: the platform allows it, then the café adds rooms", async () => {
+    await owner.goto("/dashboard");
+    await expect(owner.getByRole("link", { name: "Rooms" })).toHaveCount(0); // not allowed yet
+    const admin = await signIn(browser, E2E_ADMIN.email, E2E_ADMIN.password);
+    await admin.goto(`/admin/cafes?q=${encodeURIComponent(CAFE)}`);
+    await admin.getByRole("link", { name: CAFE }).first().click();
+    // Every café has a kitchen and a cashier login from the start.
+    await expect(admin.getByRole("heading", { name: "Default team logins" })).toBeVisible();
+    await expect(admin.getByText("kitchen@")).toBeVisible();
+    await admin.getByRole("link", { name: "Manage features" }).click();
+    await expect(admin.getByRole("heading", { name: /Extra features/ })).toBeVisible();
+    await shot(admin, "admin-features");
+    await admin.getByRole("switch", { name: "Room service (rooms)" }).click();
+    await expect(admin.getByRole("switch", { name: "Room service (rooms)" })).toHaveAttribute("aria-checked", "true");
+    await admin.context().close();
+
+    await owner.goto("/dashboard/rooms");
+    await owner.getByRole("button", { name: "Add rooms" }).first().click();
+    await owner.getByLabel("Room numbers or names").fill("101-103");
+    await owner.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(owner.getByRole("heading", { name: "Room 103" })).toBeVisible();
+    await expect(owner.getByAltText("QR code for Room 101")).toBeVisible();
+    await shot(owner, "rooms");
+
+    await owner.goto("/dashboard/staff");
+    await expect(owner.getByRole("heading", { name: "Your starter logins" })).toBeVisible();
+    await shot(owner, "starter-logins");
+  });
+
+  await test.step("a café with no tables takes orders through takeaway tokens", async () => {
+    await owner.goto("/dashboard/tables");
+    await expect(owner.getByRole("heading", { name: /Takeaway & counter orders/ })).toBeVisible();
+    for (let i = 0; i < 2; i++) await owner.getByRole("button", { name: "More tokens" }).click();
+    await owner.getByRole("button", { name: "Save", exact: true }).last().click();
+    await expect(owner.getByText("2 takeaway tokens ready")).toBeVisible();
+    await expect(owner.getByAltText("Takeaway QR code")).toBeVisible();
+    await shot(owner, "takeaway-card");
+    const url = new URL((await owner.locator("span.break-all").innerText()).trim()).pathname; // the e2e server is not on the production address
+    expect(url).toMatch(/\/o\/[a-z0-9-]+$/);
+
+    const guest = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+    await guest.goto(url);
+    await expect(guest.getByText("Your takeaway token: Token 1")).toBeVisible();
+    // Takeaway guests must give their mobile number before the menu opens, whatever the café's own setting.
+    await expect(guest.getByRole("heading", { name: "Enter your mobile number" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Add Benne Dose" })).toHaveCount(0);
+    await shot(guest, "takeaway-guest");
+    // A second guest gets the next token, never the same one.
+    const guest2 = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+    await guest2.goto(url);
+    await expect(guest2.getByText("Your takeaway token: Token 2")).toBeVisible();
   });
 });

@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CalendarCheck, ChefHat, LayoutDashboard, Lock, Receipt, Settings2, ShoppingBag, Store, Table2, Users, UtensilsCrossed, BarChart3, CircleUserRound, Star } from "lucide-react";
+import { CalendarCheck, ChefHat, LayoutDashboard, Lock, Receipt, Settings2, ShoppingBag, Store, Table2, Users, UtensilsCrossed, BarChart3, CircleUserRound, Star, BedDouble } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LinkIcon } from "@/components/link-icon";
 import { cn } from "@/lib/utils";
 
-const ICONS = { overview: LayoutDashboard, menu: UtensilsCrossed, tables: Table2, reservations: CalendarCheck, profile: Store, orders: ShoppingBag, kitchen: ChefHat, billing: Receipt, reports: BarChart3, staff: Users, settings: Settings2, guests: Star, account: CircleUserRound } as const;
+const ICONS = { overview: LayoutDashboard, menu: UtensilsCrossed, tables: Table2, reservations: CalendarCheck, profile: Store, orders: ShoppingBag, kitchen: ChefHat, billing: Receipt, reports: BarChart3, staff: Users, settings: Settings2, guests: Star, account: CircleUserRound, rooms: BedDouble } as const;
 export type NavIcon = keyof typeof ICONS;
 export interface NavItem { href: string; label: string; icon: NavIcon; badge?: number; soon?: string }
 

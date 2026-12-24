@@ -30,9 +30,9 @@ export function OpsStep({ form }: { form: UseFormReturn<FormValues> }) {
       <SectionTitle title="How does your café run?" sub="We'll set up your billing and tables from this. You can change everything later." />
 
       <Controller control={control} name="tableCount" render={({ field }) => (
-        <Field label="Number of tables" error={errors.tableCount?.message} hint="You'll get a QR code for each one.">
+        <Field label="Number of tables" error={errors.tableCount?.message} hint="You'll get a QR code for each one. No tables (counter or takeaway only)? Enter 0 and pick Takeaway below.">
           <div className="inline-flex items-center gap-1 rounded-xl border bg-card p-1">
-            <button type="button" aria-label="Fewer tables" onClick={() => field.onChange(Math.max(1, (field.value ?? 1) - 1))}
+            <button type="button" aria-label="Fewer tables" onClick={() => field.onChange(Math.max(0, (field.value ?? 1) - 1))}
               className="flex size-10 items-center justify-center rounded-lg hover:bg-cream-200"><Minus className="size-4" /></button>
             <input aria-label="Number of tables" inputMode="numeric" value={field.value ?? ""} className="w-14 bg-transparent text-center font-serif text-xl font-semibold outline-none"
               onChange={(e) => { const n = parseInt(e.target.value.replace(/\D/g, ""), 10); field.onChange(Number.isNaN(n) ? undefined : Math.min(100, n)); }} />

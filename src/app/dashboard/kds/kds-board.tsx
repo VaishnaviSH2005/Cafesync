@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChefHat, Clock, Flame, Volume2, VolumeX } from "lucide-react";
+import { Check, ChefHat, Clock, Flame, PackageX, Volume2, VolumeX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveOrders } from "@/app/dashboard/orders/orders-board";
+import { StockPanel, type StockCategory } from "@/components/stock-panel";
 import { Button } from "@/components/ui/button";
 import { PageHeader, ToastProvider, useToast } from "@/components/ui/kit";
 import { api } from "@/lib/api-client";
@@ -34,7 +35,7 @@ function chime() {
   } catch { /* audio unavailable */ }
 }
 
-export function KdsBoard(props: { orders: OrderView[]; allowed: Record<OrderAction, boolean> }) {
+export function KdsBoard(props: { orders: OrderView[]; allowed: Record<OrderAction, boolean>; stock: StockCategory[] | null }) {
   return (
     <ToastProvider>
       <Inner {...props} />
@@ -42,12 +43,13 @@ export function KdsBoard(props: { orders: OrderView[]; allowed: Record<OrderActi
   );
 }
 
-function Inner({ orders, allowed }: { orders: OrderView[]; allowed: Record<OrderAction, boolean> }) {
+function Inner({ orders, allowed, stock }: { orders: OrderView[]; allowed: Record<OrderAction, boolean>; stock: StockCategory[] | null }) {
   const router = useRouter();
   const toast = useToast();
   const [station, setStation] = useState<string>("all");
   const [sound, setSound] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [stocking, setStocking] = useState(false);
   const [, tick] = useState(0);
   useLiveOrders();
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 20_000); return () => clearInterval(id); }, []);
@@ -71,15 +73,20 @@ function Inner({ orders, allowed }: { orders: OrderView[]; allowed: Record<Order
     catch (e) { toast("err", (e as Error).message); router.refresh(); } finally { setBusy(null); }
   };
 
+  if (stocking && stock) return <StockPanel categories={stock} onClose={() => setStocking(false)} />;
+
   return (
     <div>
       <PageHeader
         title="Kitchen"
         sub={`${visible.filter((o) => o.status === "NEW").length} new · ${visible.filter((o) => o.status === "PREPARING").length} cooking`}
         actions={
+          <>
+          {stock && <Button variant="outline" onClick={() => setStocking(true)}><PackageX /> Stock</Button>}
           <Button variant={sound ? "primary" : "outline"} onClick={() => { setSound((s) => !s); if (!sound) chime(); }} aria-pressed={sound}>
             {sound ? <Volume2 /> : <VolumeX />} {sound ? "Sound on" : "Sound off"}
           </Button>
+          </>
         }
       />
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { GuestControls, useT } from "@/components/guest";
 
-export function TableHeader({ cafe, table }: { cafe: { name: string; slug: string; tagline: string | null; logo: string | null }; table: { number: number; label: string | null; zone: string | null } }) {
+export function TableHeader({ cafe, table }: { cafe: { name: string; slug: string; tagline: string | null; logo: string | null }; table: { number: number; label: string | null; zone: string | null; takeaway?: boolean; room?: boolean } }) {
   const t = useT();
   const name = table.label?.trim() || t("Table {n}", { n: table.number });
   return (
@@ -26,8 +26,10 @@ export function TableHeader({ cafe, table }: { cafe: { name: string; slug: strin
           </div>
         </div>
         <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 font-semibold text-neutral-900 shadow">
-          <QrCode className="size-4" /> {t("You're at {table}", { table: name })}{table.zone ? ` · ${table.zone}` : ""}
+          <QrCode className="size-4" /> {t(table.takeaway ? "Your takeaway token: {table}" : table.room ? "You're in {table}" : "You're at {table}", { table: name })}{table.zone ? ` · ${table.zone}` : ""}
         </div>
+        {table.room && <p className="mt-3 text-sm text-white/85">{t("Room service: order below and we'll bring it to your room.")}</p>}
+        {table.takeaway && <p className="mt-3 text-sm text-white/85">{t("Order below. We'll call your token when it is ready, and you pay at the counter or from your phone.")}</p>}
       </div>
     </header>
   );

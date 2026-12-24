@@ -58,6 +58,13 @@ enum ReservationStatus {
   COMPLETED
 }
 
+/// A real table, a numbered takeaway token for guests who have no table, or a room (room service).
+enum TableKind {
+  DINE_IN
+  TAKEAWAY
+  ROOM
+}
+
 enum TableStatus {
   FREE
   OCCUPIED
@@ -477,6 +484,9 @@ model Table {
   shape     TableShape  @default(SQUARE)
   rotation  Int         @default(0)
   status    TableStatus @default(FREE)
+  kind      TableKind   @default(DINE_IN)
+  /// Takeaway tokens only: handed to a guest who has scanned but not ordered yet, so nobody else gets it meanwhile.
+  heldUntil DateTime?
   isActive  Boolean     @default(true)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt

@@ -15,10 +15,11 @@ const isDup = (e: unknown, what: string) => errText(e).includes(what) || errText
 /** The URL a table's QR code points at. */
 export const tableUrl = (token: string, origin?: string) => `${(process.env.NEXT_PUBLIC_APP_URL || origin || "http://localhost:3000").replace(/\/$/, "")}/t/${token}`;
 
-export async function listTables() {
+/** The café's tables. Takeaway tokens are left out unless asked for (the staff order screen needs them). */
+export async function listTables(opts: { withTokens?: boolean } = {}) {
   const [zones, tables, busy] = await Promise.all([
     db.zone.findMany({ where: live, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
-    db.table.findMany({ where: live, orderBy: { number: "asc" } }),
+    db.table.findMany({ where: opts.withTokens ? live : { ...live, kind: "DINE_IN" }, orderBy: { number: "asc" } }),
     db.tableSession.findMany({ where: { status: { not: "CLOSED" } }, select: { tableId: true } }),
   ]);
   const occupied = new Set(busy.map((b) => b.tableId));
@@ -51,8 +52,8 @@ export function gridPositions(count: number, startIndex = 0, perRow = 5): { posX
 export async function bulkCreateTables(input: z.output<typeof bulkTables>) {
   await assertZone(input.zoneId);
   await assertWithinPlan("tables", input.count);
-  const max = await db.table.aggregate({ where: live, _max: { number: true } });
-  const placed = await db.table.count({ where: { ...live, posX: { not: null } } });
+  const max = await db.table.aggregate({ where: { ...live, kind: "DINE_IN" }, _max: { number: true } });
+  const placed = await db.table.count({ where: { ...live, kind: "DINE_IN", posX: { not: null } } });
   const start = (max._max.number ?? 0) + 1;
   const pos = gridPositions(input.count, placed);
   try {

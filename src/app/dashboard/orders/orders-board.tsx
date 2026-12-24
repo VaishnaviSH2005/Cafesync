@@ -1,14 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { BellRing, Check, ChefHat, Clock, IndianRupee, Loader2, Phone, Plus, Receipt, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, BellRing, Check, ChefHat, Clock, IndianRupee, Loader2, PackageX, Phone, Plus, Receipt, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MenuView, type PublicMenuCategory, type PublicMenuItem } from "@/components/menu-view";
 import { addLine, cartCount, cartTotal, lineKey, needsChoices, type CartLine } from "@/components/ordering/cart";
 import { ItemCustomizer } from "@/components/ordering/item-customizer";
-import { Button } from "@/components/ui/button";
+import { StockPanel, type StockCategory } from "@/components/stock-panel";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, Field, inputCls, Modal, PageHeader, Select, Textarea, ToastProvider, useToast } from "@/components/ui/kit";
 import { api } from "@/lib/api-client";
 import { formatINR } from "@/lib/money";
@@ -19,7 +20,7 @@ import type { OrderView } from "@/server/orders/core";
 interface Req { id: string; type: "CALL_WAITER" | "REQUEST_BILL" | "PAID_UPI"; createdAt: string; table: { number: number; label: string | null } }
 interface Props {
   scope: "active" | "today"; orders: OrderView[]; phones: Record<string, string>; requests: Req[]; canOrder: boolean;
-  allowed: Record<OrderAction, boolean>; tables: { id: string; number: number; label: string | null }[]; menu: PublicMenuCategory[];
+  allowed: Record<OrderAction, boolean>; stock: StockCategory[] | null;
 }
 
 const LABEL: Record<OrderAction, string> = { accept: "Accept", start: "Start cooking", ready: "Mark ready", serve: "Served", cancel: "Cancel" };
@@ -48,11 +49,11 @@ export function useLiveOrders() {
   }, [router]);
 }
 
-function Inner({ scope, orders, phones, requests, canOrder, allowed, tables, menu }: Props) {
+function Inner({ scope, orders, phones, requests, canOrder, allowed, stock }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [cancelling, setCancelling] = useState<OrderView | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [stocking, setStocking] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [, tick] = useState(0);
   useLiveOrders();
@@ -67,6 +68,9 @@ function Inner({ scope, orders, phones, requests, canOrder, allowed, tables, men
 
   const waiting = orders.filter((o) => o.status === "PENDING_CONFIRMATION").length;
 
+  // Switching dishes off gets the whole content area instead of a pop-up.
+  if (stocking && stock) return <StockPanel categories={stock} onClose={() => setStocking(false)} />;
+
   return (
     <div>
       <PageHeader
@@ -79,7 +83,8 @@ function Inner({ scope, orders, phones, requests, canOrder, allowed, tables, men
                 <Link key={k} href={`/dashboard/orders?scope=${k}`} className={cn("rounded-md px-3.5 py-1.5", scope === k ? "bg-card text-cherry-700 shadow-sm" : "text-ink-500")}>{l}</Link>
               ))}
             </div>
-            {canOrder && <Button onClick={() => setAdding(true)} disabled={tables.length === 0}><Plus /> New order</Button>}
+            {stock && <Button variant="outline" onClick={() => setStocking(true)}><PackageX /> Stock</Button>}
+            {canOrder && <Link href="/dashboard/orders/new" className={buttonVariants({})}><Plus /> New order</Link>}
           </>
         }
       />
@@ -146,7 +151,6 @@ function Inner({ scope, orders, phones, requests, canOrder, allowed, tables, men
       )}
 
       <CancelModal order={cancelling} onClose={() => setCancelling(null)} onConfirm={async (reason) => { if (cancelling && (await act(cancelling, "cancel", reason))) setCancelling(null); }} />
-      {canOrder && <NewOrder open={adding} tables={tables} menu={menu} onClose={() => setAdding(false)} onDone={() => router.refresh()} />}
     </div>
   );
 }
@@ -163,53 +167,6 @@ function CancelModal({ order, onClose, onConfirm }: { order: OrderView | null; o
         <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Reason (optional)" />
         <div className="flex justify-end"><Button variant="destructive" onClick={() => { onConfirm(reason.trim()); setReason(""); }}>Cancel order</Button></div>
       </div>
-    </Modal>
-  );
-}
-
-function NewOrder({ open, tables, menu, onClose, onDone }: { open: boolean; tables: Props["tables"]; menu: PublicMenuCategory[]; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
-  const [tableId, setTableId] = useState("");
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [picking, setPicking] = useState<PublicMenuItem | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const quick = (item: PublicMenuItem) => needsChoices(item)
-    ? setPicking(item)
-    : setCart((c) => addLine(c, { key: lineKey(item.id, undefined, []), itemId: item.id, name: item.name, modifierIds: [], modifierNames: [], unitPaise: item.pricePaise, qty: 1 }));
-  const inCart = Object.fromEntries(cart.reduce((m, l) => m.set(l.itemId, (m.get(l.itemId) ?? 0) + l.qty), new Map<string, number>()));
-
-  const send = async () => {
-    setBusy(true);
-    try {
-      await api("/api/v1/orders", { json: { tableId, note: note.trim() || undefined, items: cart.map((l) => ({ itemId: l.itemId, variantId: l.variantId, modifierIds: l.modifierIds, quantity: l.qty, note: l.note })) } });
-      toast("ok", "Order sent to the kitchen");
-      setCart([]); setNote(""); onDone(); onClose();
-    } catch (e) { toast("err", (e as Error).message); } finally { setBusy(false); }
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="New order" wide>
-      <div className="grid h-[75vh] min-h-0 gap-0 overflow-hidden md:grid-cols-[1fr_300px] max-md:grid-rows-[1fr_auto]">
-        <div className="overflow-y-auto p-5"><MenuView menu={menu} onAdd={quick} inCart={inCart} compact /></div>
-        <aside className="flex max-h-[40vh] min-h-0 flex-col gap-3 overflow-y-auto border-t bg-cream-50 p-5 md:max-h-none md:border-t-0 md:border-l">
-          <Field label="Table"><Select value={tableId} onChange={(e) => setTableId(e.target.value)}><option value="">Choose a table…</option>{tables.map((t) => <option key={t.id} value={t.id}>{tName(t)}</option>)}</Select></Field>
-          <ul className="flex-1 space-y-2 text-sm">
-            {cart.length === 0 && <li className="py-6 text-center text-muted-foreground">Tap “Add” on a dish.</li>}
-            {cart.map((l) => (
-              <li key={l.key} className="flex items-start justify-between gap-2 rounded-lg border bg-card px-3 py-2">
-                <span className="min-w-0"><b>{l.qty}×</b> {l.name}{l.variantName ? ` (${l.variantName})` : ""}{l.modifierNames.length ? <span className="block text-xs text-muted-foreground">{l.modifierNames.join(", ")}</span> : null}{l.note && <span className="block text-xs italic">“{l.note}”</span>}</span>
-                <button aria-label={`Remove ${l.name}`} className="text-ink-400 hover:text-destructive" onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
-              </li>
-            ))}
-          </ul>
-          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Note for the kitchen" aria-label="Note for the kitchen" />
-          <div className="flex justify-between font-bold"><span>{cartCount(cart)} item{cartCount(cart) === 1 ? "" : "s"}</span><span>{formatINR(cartTotal(cart))}</span></div>
-          <Button size="lg" onClick={send} disabled={busy || !tableId || cart.length === 0}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Send to kitchen</Button>
-        </aside>
-      </div>
-      <ItemCustomizer item={picking} onClose={() => setPicking(null)} onAdd={(l) => setCart((c) => addLine(c, l))} />
     </Modal>
   );
 }

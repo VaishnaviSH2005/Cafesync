@@ -22,8 +22,8 @@ const TAG: Record<string, { label: string; icon: typeof Star }> = {
   chef_special: { label: "Chef's special", icon: Sparkles }, jain: { label: "Jain", icon: Leaf }, healthy: { label: "Healthy", icon: Leaf },
 };
 
-/** `compact` = one column, for narrow containers such as dialogs. */
-export function MenuView({ menu, onAdd, inCart, compact }: { menu: PublicMenuCategory[]; onAdd?: (item: PublicMenuItem) => void; inCart?: Record<string, number>; compact?: boolean }) {
+/** `compact` = one column, for narrow containers such as dialogs. `wide` = up to four columns, for a full-screen menu. */
+export function MenuView({ menu, onAdd, inCart, compact, wide }: { menu: PublicMenuCategory[]; onAdd?: (item: PublicMenuItem) => void; inCart?: Record<string, number>; compact?: boolean; wide?: boolean }) {
   const guest = useGuest();
   const [localLang, setLang] = useState<"en" | "kn">("en");
   const lang = guest?.lang ?? localLang;
@@ -74,7 +74,7 @@ export function MenuView({ menu, onAdd, inCart, compact }: { menu: PublicMenuCat
         {shown.map((c) => (
           <section key={c.id}>
             <h3 className="mb-3 font-serif text-2xl font-semibold">{t(c.name, c.nameKn)}</h3>
-            <ul className={cn("grid gap-3", !compact && "md:grid-cols-2")}>
+            <ul className={cn("grid gap-3", !compact && "md:grid-cols-2", wide && "xl:grid-cols-3 2xl:grid-cols-4")}>
               <AnimatePresence initial={false}>
                 {c.items.map((i) => {
                   const price = i.variants.length ? Math.min(...i.variants.map((v) => v.pricePaise)) : i.pricePaise;

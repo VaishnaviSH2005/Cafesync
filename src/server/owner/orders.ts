@@ -1,11 +1,13 @@
+import { randomBytes } from "node:crypto";
 import { ACTIVE_STATUSES, nextStatus, type OrderAction, type OrderStatus } from "@/lib/order-rules";
 import { istDayRange, todayIST } from "@/lib/reservation-rules";
 import type { PlaceOrderInput } from "@/schemas/order";
 import { refreshBill } from "@/server/billing/core";
 import { queueKot, tryPrint } from "@/server/billing/print";
-import { db, tenantTx } from "@/server/db/client";
+import { db, tenantTx, type TenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
 import { orderSelect, orderView, placeOrderCore } from "@/server/orders/core";
+import { COUNTER_BASE } from "./takeaway";
 
 const ITEM_STATUS: Record<OrderAction, "NEW" | "PREPARING" | "READY" | "SERVED" | "CANCELLED"> = {
   accept: "NEW", start: "PREPARING", ready: "READY", serve: "SERVED", cancel: "CANCELLED",
@@ -70,12 +72,30 @@ export async function applyOrderAction(id: string, action: OrderAction, reason?:
 }
 
 /** A waiter or cashier entering an order for a table. Goes straight to the kitchen. */
-export async function createStaffOrder(tableId: string, input: PlaceOrderInput, staffName: string) {
-  const table = await db.table.findFirst({ where: { id: tableId, deletedAt: null, isActive: true }, select: { id: true } });
-  if (!table) throw ApiError.notFound("Table not found");
-  const { orderId, replay } = await tenantTx((tx) => placeOrderCore(tx, { tableId, input, source: "STAFF", autoAccept: true, placedByName: staffName }));
+export async function createStaffOrder(tableId: string | undefined, input: PlaceOrderInput, staffName: string) {
+  if (tableId) {
+    const table = await db.table.findFirst({ where: { id: tableId, deletedAt: null, isActive: true }, select: { id: true } });
+    if (!table) throw ApiError.notFound("Table not found");
+  }
+  const { orderId, replay } = await tenantTx(async (tx) => placeOrderCore(tx, { tableId: tableId ?? (await counterSlot(tx)), input, source: "STAFF", autoAccept: true, placedByName: staffName }));
   if (!replay) await tryPrint(() => queueKot(orderId));
   return getOrder(orderId);
+}
+
+/**
+ * An order with no table (a walk-in at the counter, a phone order): it gets the next free "Counter n" slot, which
+ * works like a table (own bill, paid and closed as usual) and is free again once paid. Slots are made as needed.
+ */
+async function counterSlot(tx: TenantTx) {
+  // One at a time per café, so two cashiers never end up on the same slot (and the same bill).
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('counter-slot'), hashtext(current_setting('app.cafe_id', true)))`;
+  const where = { kind: "TAKEAWAY" as const, number: { gt: COUNTER_BASE }, deletedAt: null, isActive: true };
+  const free = await tx.table.findFirst({ where: { ...where, sessions: { none: { status: { in: ["OPEN", "BILLING"] as const } } } }, orderBy: { number: "asc" }, select: { id: true } });
+  if (free) return free.id;
+  const top = await tx.table.aggregate({ where: { kind: "TAKEAWAY", number: { gt: COUNTER_BASE } }, _max: { number: true } });
+  const number = (top._max.number ?? COUNTER_BASE) + 1;
+  const made = await tx.table.create({ data: { number, label: `Counter ${number - COUNTER_BASE}`, kind: "TAKEAWAY", capacity: 1, token: randomBytes(16).toString("base64url") }, select: { id: true } });
+  return made.id;
 }
 
 // ── Waiter / bill requests ──────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
@@ -10,6 +10,8 @@ import { DashboardNav, type NavItem } from "./nav";
 /** Sidebar + content. The sidebar folds to icons (more room on a counter tablet); Ctrl+K jumps anywhere. */
 export function DashboardShell({ items, cafeName, children }: { items: NavItem[]; cafeName?: string; children: ReactNode }) {
   const router = useRouter();
+  // Taking an order is a page of its own, with the whole width for the menu and no side menu beside it.
+  const bare = usePathname() === "/dashboard/orders/new";
   const [collapsed, setCollapsed] = useState(false);
   const [palette, setPalette] = useState(false);
 
@@ -30,6 +32,8 @@ export function DashboardShell({ items, cafeName, children }: { items: NavItem[]
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [items, router]);
+
+  if (bare) return <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">{children}</main>;
 
   return (
     <div className={cn("mx-auto grid max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:py-8", collapsed ? "lg:grid-cols-[56px_1fr]" : "lg:grid-cols-[230px_1fr]")}>

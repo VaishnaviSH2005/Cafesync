@@ -7,6 +7,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/server/auth";
 import { requirePage } from "@/server/auth/page-guard";
+import { moduleOn } from "@/lib/modules";
 import { db } from "@/server/db/client";
 import { runWithTenant } from "@/server/db/context";
 import { stopImpersonationAction } from "@/app/admin/actions";
@@ -18,7 +19,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   const live = principal.cafeStatus === "APPROVED";
   const info = principal.cafeId
     ? await runWithTenant({ cafeId: principal.cafeId, actorType: "user", actorId: principal.userId }, async () => ({
-        cafe: await db.cafe.findFirst({ select: { name: true, slug: true } }),
+        cafe: await db.cafe.findFirst({ select: { name: true, slug: true, featureFlags: true } }),
         pending: live && principal.permissions.has("reservations.manage") ? await db.reservation.count({ where: { status: "PENDING", endsAt: { gt: new Date() } } }) : 0,
         waiting: live && (principal.permissions.has("orders.manage") || principal.permissions.has("orders.view")) ? await db.order.count({ where: { status: "PENDING_CONFIRMATION" } }) : 0,
       }))
@@ -29,6 +30,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     { href: "/dashboard", label: "Overview", icon: "overview" as const },
     has("menu.manage", "menu.availability") && { href: "/dashboard/menu", label: "Menu", icon: "menu" as const },
     has("tables.manage") && { href: "/dashboard/tables", label: "Tables & QR", icon: "tables" as const },
+    has("tables.manage") && moduleOn(info?.cafe?.featureFlags, "rooms") && { href: "/dashboard/rooms", label: "Rooms", icon: "rooms" as const },
     has("reservations.manage") && { href: "/dashboard/reservations", label: "Reservations", icon: "reservations" as const, badge: info?.pending || undefined },
     has("cafe.settings.manage") && { href: "/dashboard/profile", label: "Café profile", icon: "profile" as const },
     has("orders.view", "orders.manage") && { href: "/dashboard/orders", label: "Orders", icon: "orders" as const, badge: info?.waiting || undefined },

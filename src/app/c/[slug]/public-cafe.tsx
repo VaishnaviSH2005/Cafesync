@@ -76,6 +76,7 @@ function Page({ data }: { data: Data }) {
           <Link href="/" aria-label="CafeOS home"><Brand light /></Link>
           <div className="flex items-center gap-2">
             <GuestControls />
+            {data.takeaway && <a href={`/o/${cafe.slug}`} className="rounded-full border border-white/70 px-4 py-2 text-sm font-semibold text-white">{t("Order takeaway")}</a>}
             <a href="#reserve" className="hidden rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900 shadow sm:inline-block">{t("Reserve a table")}</a>
           </div>
         </nav>

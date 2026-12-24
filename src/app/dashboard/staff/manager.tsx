@@ -26,7 +26,9 @@ type Preset = (typeof PRESETS)[number]["value"];
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const title = (p: Person) => (p.role === "STAFF" ? PRESETS.find((x) => x.value === p.preset)?.label ?? "Staff" : p.role[0] + p.role.slice(1).toLowerCase());
 
-export function StaffManager({ staff, shifts, activity, me, grantable }: { staff: Person[]; shifts: Shift[]; activity: Activity[]; me: { id: string; role: string }; grantable: string[] }) {
+interface Starter { userId: string; label: string; email: string; password: string }
+
+export function StaffManager({ staff, shifts, activity, starters, me, grantable }: { staff: Person[]; shifts: Shift[]; activity: Activity[]; starters: Starter[]; me: { id: string; role: string }; grantable: string[] }) {
   const router = useRouter();
   const toast = useToast();
   const [tab, setTab] = useState<"people" | "shifts" | "activity">("people");
@@ -43,6 +45,24 @@ export function StaffManager({ staff, shifts, activity, me, grantable }: { staff
       <PageHeader title="Staff" sub="Give each person their own login, with only what they need."
         actions={<Button onClick={() => setEditing("new")}><UserPlus /> Add staff</Button>} />
       <div className="mb-5"><Segmented value={tab} onChange={setTab} options={[{ value: "people", label: `People (${staff.length})` }, { value: "shifts", label: "Shifts" }, { value: "activity", label: "Activity" }]} /></div>
+
+      {tab === "people" && starters.length > 0 && (
+        <section className="mb-5 rounded-2xl border border-gold-200 bg-gold-50/60 p-5" aria-label="Starter logins">
+          <h2 className="font-serif text-lg font-semibold">Your starter logins</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Every café starts with an owner, a kitchen and a cashier login. Hand these two to your team, then change them with the pencil button so only you know them. This box goes away once you do.</p>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {starters.map((s) => (
+              <li key={s.userId} className="rounded-xl border bg-card p-3 text-sm">
+                <p className="font-semibold">{s.label}</p>
+                <p className="break-all text-muted-foreground">{s.email}</p>
+                <p className="mt-1 font-mono font-bold">{s.password}</p>
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => navigator.clipboard.writeText(`${s.email}
+${s.password}`).then(() => toast("ok", "Copied"))}><Copy /> Copy</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {tab === "people" && (
         <ul className="divide-y rounded-2xl border bg-card shadow-card">
@@ -136,7 +156,9 @@ function StaffForm({ person, me, grantable, onClose, onSaved }: { person: Person
     try {
       const access = { role, preset, permissions: preset === "CUSTOM" ? perms : [] };
       if (person) {
-        await api(`/api/v1/staff/${person.id}`, { method: "PATCH", json: { name: f.get("name"), ...access } });
+        const email = String(f.get("email") ?? "").trim().toLowerCase();
+        const password = String(f.get("password") ?? "");
+        await api(`/api/v1/staff/${person.id}`, { method: "PATCH", json: { name: f.get("name"), ...(email && email !== person.email ? { email } : {}), ...(password ? { password } : {}), ...access } });
         onSaved();
       } else {
         const r = await api<{ email: string; tempPassword: string }>("/api/v1/staff", { json: { name: f.get("name"), email: f.get("email"), phone: f.get("phone") || undefined, ...access } });
@@ -149,6 +171,12 @@ function StaffForm({ person, me, grantable, onClose, onSaved }: { person: Person
     <Modal open onClose={onClose} title={person ? `Edit ${person.name}` : "Add a staff member"}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Name"><input name="name" defaultValue={person?.name} required minLength={2} className={inputCls} /></Field>
+        {person && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Email (their sign-in)"><input name="email" type="email" required defaultValue={person.email} className={inputCls} /></Field>
+            <Field label="New password" hint="Leave empty to keep theirs. At least 8 characters."><input name="password" type="text" autoComplete="off" minLength={8} placeholder="••••••••" className={inputCls} /></Field>
+          </div>
+        )}
         {!person && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Email (their sign-in)"><input name="email" type="email" required className={inputCls} /></Field>

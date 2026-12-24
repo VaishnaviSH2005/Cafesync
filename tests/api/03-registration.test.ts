@@ -242,13 +242,18 @@ describe("submit → PENDING café", () => {
   it("validates every field server-side (422 with details)", async () => {
     for (const bad of [
       { pincode: "560001" }, { fssai: "123" }, { gstin: "BADGSTIN" }, { pan: "12345" }, { cuisines: [] },
-      { password: "weak" }, { acceptTerms: false }, { tableCount: 0 }, { serviceChargePct: 50 }, { services: [] },
+      { password: "weak" }, { acceptTerms: false }, { tableCount: 0, services: ["DINE_IN"] }, { serviceChargePct: 50 }, { services: [] },
       { website: "javascript:alert(1)" }, { ownerEmail: "nope" },
     ]) {
       const r = await registerCafe(bad);
       expect(r.res.status, JSON.stringify(bad)).toBe(422);
       expect(r.json.error.code).toBe("validation");
     }
+  });
+
+  it("lets a takeaway café say it has no tables", async () => {
+    const r = await registerCafe({ tableCount: 0, services: ["TAKEAWAY"] });
+    expect(r.res.status).toBe(201);
   });
 
   it("does not accept a second submit from the same (consumed) draft", async () => {

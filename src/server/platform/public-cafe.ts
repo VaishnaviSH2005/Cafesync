@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cafeSettings, happyPercent, happyPrice, inWindow, parseSchedule } from "@/lib/cafe-settings";
+import { moduleOn } from "@/lib/modules";
 import { istParts, istToDate, checkSlot, reservationSettings, slotMessage, HOLDING_STATUSES, type ReservationSettings } from "@/lib/reservation-rules";
 import { adminDb } from "@/server/db/client";
 import { ApiError } from "@/server/http";
@@ -31,6 +32,8 @@ export async function findPublicCafeByTableToken(token: string) {
     where: { token, deletedAt: null, isActive: true, cafe: OPEN },
     include: { cafe: true, zone: { select: { name: true } } },
   });
+  // A room's QR only works while the platform has room service switched on for the café.
+  if (table?.kind === "ROOM" && !moduleOn(table.cafe.featureFlags, "rooms")) return null;
   return table;
 }
 
@@ -87,10 +90,11 @@ export async function publicCafePage(slug: string, slot?: { date: string; time: 
   if (!cafe) return null;
   const settings = bookingRules(cafe);
 
-  const [photos, tables, menu] = await Promise.all([
+  const [photos, tables, menu, tokens] = await Promise.all([
     adminDb.cafePhoto.findMany({ where: { cafeId: cafe.id }, orderBy: { sortOrder: "asc" } }),
-    adminDb.table.findMany({ where: { cafeId: cafe.id, deletedAt: null, isActive: true }, orderBy: { number: "asc" }, include: { zone: { select: { name: true } } } }),
+    adminDb.table.findMany({ where: { cafeId: cafe.id, deletedAt: null, isActive: true, kind: "DINE_IN" }, orderBy: { number: "asc" }, include: { zone: { select: { name: true } } } }),
     publicMenu(cafe.id),
+    adminDb.table.count({ where: { cafeId: cafe.id, kind: "TAKEAWAY", number: { lte: 2000 }, deletedAt: null, isActive: true } }),
   ]);
 
   let busy = new Set<string>();
@@ -112,6 +116,7 @@ export async function publicCafePage(slug: string, slot?: { date: string; time: 
       locality: cafe.locality, city: cafe.city, landmark: cafe.landmark, addressLine: cafe.addressLine, latitude: cafe.latitude, longitude: cafe.longitude,
       phones: cafe.phones, social, openingHours: cafe.openingHours, services: cafe.services, accent: cafe.accentColor,
     },
+    takeaway: tokens > 0 && moduleOn(cafe.featureFlags, "takeaway") && moduleOn(cafe.featureFlags, "ordering"),
     reservations: { enabled: settings.enabled, durationMin: settings.durationMin, autoConfirm: settings.autoConfirm, minLeadMin: settings.minLeadMin, maxAdvanceDays: settings.maxAdvanceDays },
     photos: photos.map((p) => ({ id: p.id, url: publicUrl(p.storageKey)!, caption: p.caption })),
     tables: tables.map((t) => ({

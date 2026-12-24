@@ -45,10 +45,11 @@ export async function scanTable(token: string) {
   const table = await findPublicCafeByTableToken(token);
   if (!table) throw ApiError.notFound("This QR code isn't active");
   const settings = cafeSettings(table.cafe.settings);
-  const phoneRequired = settings.requirePhone && moduleOn(table.cafe.featureFlags, "guestPhone");
+  // Takeaway guests always give their number (nobody knows who they are otherwise); everyone else if the café asks.
+  const phoneRequired = table.kind === "TAKEAWAY" || (settings.requirePhone && moduleOn(table.cafe.featureFlags, "guestPhone"));
   const allowed = await runWithTenant({ cafeId: table.cafeId, actorType: "customer" }, () => platformAllowsOrdering(table.cafe.featureFlags));
   return {
-    table: { number: table.number, label: table.label, zone: table.zone?.name ?? null },
+    table: { number: table.number, label: table.label, zone: table.zone?.name ?? null, takeaway: table.kind === "TAKEAWAY", room: table.kind === "ROOM" },
     cafe: { name: table.cafe.name, slug: table.cafe.slug, tagline: table.cafe.tagline, logo: publicUrl(table.cafe.logoUrl), gstInclusive: table.cafe.gstInclusive, accent: table.cafe.accentColor },
     ordering: {
       enabled: settings.orderingEnabled && allowed && (!settings.hoursOnly || isOpenAt(table.cafe.openingHours)), autoAccept: settings.autoAcceptOrders, requirePhone: phoneRequired,
@@ -64,7 +65,7 @@ export async function placeCustomerOrder(token: string, input: PlaceOrderInput) 
     const settings = cafeSettings(table.cafe.settings);
     if (!settings.orderingEnabled || !(await platformAllowsOrdering(table.cafe.featureFlags))) throw ApiError.conflict("This café isn't taking orders from tables right now. Please ask the staff.");
     if (settings.hoursOnly && !isOpenAt(table.cafe.openingHours)) throw ApiError.conflict("The café is closed right now. Please order during opening hours.");
-    if (moduleOn(table.cafe.featureFlags, "guestPhone") && settings.requirePhone && !input.guestPhone) throw ApiError.badRequest("Please enter your mobile number to order");
+    if ((table.kind === "TAKEAWAY" || (moduleOn(table.cafe.featureFlags, "guestPhone") && settings.requirePhone)) && !input.guestPhone) throw ApiError.badRequest("Please enter your mobile number to order");
     if (settings.geofence.enabled && table.cafe.latitude != null && table.cafe.longitude != null) {
       if (!input.location) throw ApiError.badRequest("Please allow location access so we know you're at the café");
       const metres = distanceKm(table.cafe.latitude, table.cafe.longitude, input.location.lat, input.location.lng) * 1000;

@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { CafePermissions } from "@/components/admin/cafe-permissions";
 import { CafePlanPanel } from "@/components/admin/cafe-plan-panel";
+import { DefaultTeam } from "@/components/admin/default-team";
 import { ReasonDialog } from "@/components/admin/reason-dialog";
 import { ResetPassword } from "@/components/admin/reset-password";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { CAFE_MODULES } from "@/lib/modules";
 import { requirePage } from "@/server/auth/page-guard";
 import { getCafeDetail } from "@/server/platform/cafes";
 import { cafeSubscription } from "@/server/platform/operations";
@@ -251,7 +252,16 @@ export default async function CafeDetail({ params }: PageProps<"/admin/cafes/[id
       </div>
 
       {cafe.status !== "PENDING" && <CafePlanPanel cafeId={cafe.id} canDelete={cafe.status === "SUSPENDED" || cafe.status === "REJECTED"} data={billing} />}
-      {cafe.status !== "PENDING" && <CafePermissions cafeId={cafe.id} flags={billing.flags} />}
+      {cafe.status !== "PENDING" && cafe.status !== "REJECTED" && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-6 shadow-card">
+          <div>
+            <h2 className="font-serif text-xl font-semibold">Features</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{CAFE_MODULES.filter((m) => !m.basic && billing.flags[m.key]).length} of {CAFE_MODULES.filter((m) => !m.basic).length} extra features are on. The basics are always included.</p>
+          </div>
+          <Link href={`/admin/cafes/${cafe.id}/features`} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90">Manage features</Link>
+        </section>
+      )}
+      {cafe.status === "APPROVED" && <DefaultTeam cafeId={cafe.id} />}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Section title="Activity">

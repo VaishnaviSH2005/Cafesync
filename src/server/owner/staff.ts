@@ -6,6 +6,7 @@ import { invalidatePrincipals } from "@/server/auth/principal";
 import { db } from "@/server/db/client";
 import { ApiError } from "@/server/http";
 import { generateTempPassword } from "@/server/platform/cafes";
+import { forgetStarter } from "@/server/platform/default-team";
 import { assertWithinPlan } from "./plan";
 
 export interface Manager extends Staff { permissions: ReadonlySet<Permission> }
@@ -71,17 +72,28 @@ export async function updateStaff(id: string, patch: StaffPatch, by: Manager) {
   const access = changesAccess
     ? { role, preset: role === "STAFF" ? preset : ("CUSTOM" as const), permissions: resolvePermissions(by, role, preset, patch.permissions ?? (user.permissions as Permission[])) }
     : {};
-  await db.user.update({
-    where: { id },
-    data: {
-      ...(patch.name ? { name: patch.name } : {}),
-      ...access,
-      // Turning someone off signs them out everywhere.
-      ...(patch.isActive !== undefined ? { isActive: patch.isActive, tokenVersion: { increment: 1 } } : {}),
-    },
-  });
+  try {
+    await db.user.update({
+      where: { id },
+      data: {
+        ...(patch.name ? { name: patch.name } : {}),
+        ...(patch.email ? { email: patch.email } : {}),
+        ...(patch.password ? { passwordHash: await hashPassword(patch.password) } : {}),
+        ...access,
+        // Turning someone off, or changing their password, signs them out everywhere.
+        ...(patch.isActive !== undefined || patch.password ? { ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}), tokenVersion: { increment: 1 } } : {}),
+      },
+    });
+  } catch (e) {
+    if (taken(e)) throw ApiError.conflict("That email already has an account");
+    throw e;
+  }
   invalidatePrincipals(id);
-  await logActivity(by, "staff.update", "User", id, { name: user.name, changed: Object.keys(patch) });
+  if (patch.email || patch.password) {
+    const cafe = await db.cafe.findFirstOrThrow({ select: { id: true } });
+    await forgetStarter(cafe.id, id, { email: patch.email, passwordChanged: !!patch.password });
+  }
+  await logActivity(by, "staff.update", "User", id, { name: user.name, changed: Object.keys(patch).map((k) => (k === "password" ? "password" : k)) });
 }
 
 export async function resetStaffPassword(id: string, by: Manager) {
@@ -89,6 +101,8 @@ export async function resetStaffPassword(id: string, by: Manager) {
   const password = generateTempPassword();
   await db.user.update({ where: { id }, data: { passwordHash: await hashPassword(password), tokenVersion: { increment: 1 } } });
   invalidatePrincipals(id);
+  const cafe = await db.cafe.findFirstOrThrow({ select: { id: true } });
+  await forgetStarter(cafe.id, id, { passwordChanged: true });
   await logActivity(by, "staff.password_reset", "User", id, { name: user.name });
   return { tempPassword: password, email: user.email };
 }

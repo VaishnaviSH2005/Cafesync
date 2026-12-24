@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { ACTION_PERMISSIONS, type OrderAction } from "@/lib/order-rules";
 import { requirePage } from "@/server/auth/page-guard";
 import { runWithTenant } from "@/server/db/context";
-import { staffMenu } from "@/server/owner/order-menu";
+import { stockList } from "@/server/owner/menu";
 import { listOrders, listServiceRequests, orderPhones } from "@/server/owner/orders";
-import { listTables } from "@/server/owner/tables";
 import { OrdersBoard } from "./orders-board";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -21,8 +20,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
     orders,
     phones: await orderPhones(orders.map((o) => o.id)),
     requests: await listServiceRequests(),
-    tables: canOrder ? (await listTables()).tables.filter((t) => t.isActive).map((t) => ({ id: t.id, number: t.number, label: t.label })) : [],
-    menu: canOrder ? await staffMenu() : [],
+    stock: p.permissions.has("menu.availability") || p.permissions.has("menu.manage") ? await stockList() : null,
     };
   });
 

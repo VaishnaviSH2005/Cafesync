@@ -155,3 +155,12 @@ export async function reorder(type: "category" | "item", ids: string[]) {
     }
   });
 }
+
+/** Every dish with just what the quick Stock screen needs. */
+export async function stockList() {
+  return db.menuCategory.findMany({
+    where: { deletedAt: null },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, items: { where: { deletedAt: null }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, isAvailable: true, stockCount: true } } },
+  });
+}

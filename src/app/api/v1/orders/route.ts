@@ -11,7 +11,7 @@ const q = z.object({
 export const GET = withAuth({ permission: ["orders.view", "kds.use"] }, async ({ req }) =>
   Response.json({ orders: await listOrders(q.parse(Object.fromEntries(req.nextUrl.searchParams))) }, { headers: { "Cache-Control": "no-store" } }));
 
-/** Staff taking an order for a table (waiter / cashier). */
+/** Staff taking an order for a table, or with no table at all (waiter / cashier). */
 export const POST = withAuth({ permission: "orders.manage" }, async ({ req, principal }) => {
   const { tableId, ...input } = staffOrderInput.parse(await req.json());
   return Response.json(await createStaffOrder(tableId, input, principal.name ?? "Staff"), { status: 201 });

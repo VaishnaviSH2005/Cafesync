@@ -89,12 +89,15 @@ export const legalStepSchema = z.object({
 });
 
 export const opsStepSchema = z.object({
-  tableCount: z.number().int().min(1, "At least 1 table").max(100),
+  tableCount: z.number().int().min(0, "Enter 0 if you have no tables").max(100),
   services: z.array(z.enum(["DINE_IN", "TAKEAWAY"])).min(1, "Pick at least one service"),
   gstInclusive: z.boolean(),
   /** Percent, 0–20 in 0.5 steps. Stored as basis points. */
   serviceChargePct: z.number().min(0).max(20).multipleOf(0.5),
   printerType: z.enum(["THERMAL_80", "THERMAL_58", "A4"]),
+}).refine((v) => v.tableCount >= 1 || v.services.includes("TAKEAWAY"), {
+  path: ["tableCount"],
+  message: "At least 1 table, or pick Takeaway if you have no tables",
 });
 
 /** Everything that can be autosaved (no password, ever). */

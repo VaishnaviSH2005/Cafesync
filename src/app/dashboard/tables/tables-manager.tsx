@@ -10,8 +10,9 @@ import { Empty, Field, inputCls, Modal, PageHeader, Segmented, Select, ToastProv
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { listTables } from "@/server/owner/tables";
+import { TakeawayCard } from "./takeaway-card";
 
-type Data = Awaited<ReturnType<typeof listTables>>;
+type Data = Awaited<ReturnType<typeof listTables>> & { takeaway: { slots: number; inUse: number; url: string; allowed: boolean } };
 type T = Data["tables"][number];
 
 const toPlan = (t: T, zones: Data["zones"], moved?: { x: number; y: number }): PlanTable => ({
@@ -19,15 +20,15 @@ const toPlan = (t: T, zones: Data["zones"], moved?: { x: number; y: number }): P
   posX: moved ? moved.x : t.posX, posY: moved ? moved.y : t.posY, zone: zones.find((z) => z.id === t.zoneId)?.name ?? null,
 });
 
-export function TablesManager({ data }: { data: Data }) {
+export function TablesManager({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) {
   return (
     <ToastProvider>
-      <Inner data={data} />
+      <Inner data={data} takeawayQr={takeawayQr} />
     </ToastProvider>
   );
 }
 
-function Inner({ data }: { data: Data }) {
+function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) {
   const router = useRouter();
   const toast = useToast();
   const [view, setView] = useState<"plan" | "list">("plan");
@@ -119,6 +120,8 @@ function Inner({ data }: { data: Data }) {
       ) : (
         <ListView tables={tables} zones={zones} run={run} />
       )}
+
+      {data.takeaway.allowed && <TakeawayCard slots={data.takeaway.slots} inUse={data.takeaway.inUse} url={data.takeaway.url} qr={takeawayQr} />}
 
       <BulkModal open={bulkOpen} zones={zones} onClose={() => setBulkOpen(false)} onDone={() => router.refresh()} />
       <ZonesModal open={zonesOpen} zones={zones} onClose={() => setZonesOpen(false)} run={run} />

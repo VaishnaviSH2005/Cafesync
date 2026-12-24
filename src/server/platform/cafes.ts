@@ -5,10 +5,12 @@ import { adminDb } from "@/server/db/client";
 import { hashPassword } from "@/server/auth/password";
 import { invalidatePrincipals } from "@/server/auth/principal";
 import { ApiError } from "@/server/http";
+import { moduleOn } from "@/lib/modules";
 import { gridPositions } from "@/server/owner/tables";
 import { notify } from "@/server/notify";
 import { templates } from "@/server/notify/templates";
 import { writeAudit } from "./audit";
+import { ensureDefaultTeam } from "./default-team";
 import { canTransition, TRANSITIONS, type CafeAction } from "./transitions";
 
 export interface Actor {
@@ -63,7 +65,8 @@ export async function transitionCafe(cafeId: string, action: CafeAction, actor: 
           data: { cafeId, planId: trial.id, status: "TRIALING", expiresAt: new Date(now.getTime() + trial.trialDays * 86_400_000) },
         });
       }
-      await createRequestedTables(tx, cafeId, cafe.settings);
+      await createRequestedTables(tx, cafeId, cafe.settings, cafe.services, cafe.featureFlags);
+      await ensureDefaultTeam(tx, cafeId); // the café starts with an owner, a kitchen and a cashier login
     }
     if (action === "suspend") {
       // Revoke every session of the cafe's users immediately (JWTs carry a token version).
@@ -93,9 +96,13 @@ export async function transitionCafe(cafeId: string, action: CafeAction, actor: 
 }
 
 /** The tables asked for at sign-up, ready with QR codes (never more than the plan allows). */
-async function createRequestedTables(tx: Prisma.TransactionClient, cafeId: string, settings: Prisma.JsonValue) {
+async function createRequestedTables(tx: Prisma.TransactionClient, cafeId: string, settings: Prisma.JsonValue, services: string[], flags: Prisma.JsonValue) {
   const wanted = Number((settings as { requestedTables?: unknown } | null)?.requestedTables) || 0;
-  if (wanted < 1 || (await tx.table.count({ where: { cafeId } })) > 0) return;
+  // A café that offers takeaway starts with ten takeaway tokens and one counter QR (the owner can change the number).
+  if (services.includes("TAKEAWAY") && moduleOn(flags, "takeaway") && (await tx.table.count({ where: { cafeId, kind: "TAKEAWAY" } })) === 0) {
+    await tx.table.createMany({ data: Array.from({ length: 10 }, (_, i) => ({ cafeId, number: 1001 + i, label: `Token ${i + 1}`, kind: "TAKEAWAY" as const, capacity: 1, token: randomBytes(16).toString("base64url") })) });
+  }
+  if (wanted < 1 || (await tx.table.count({ where: { cafeId, kind: "DINE_IN" } })) > 0) return;
   const sub = await tx.subscription.findFirst({ where: { cafeId, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, include: { plan: true } });
   const count = Math.min(100, wanted, sub?.plan.maxTables ?? wanted);
   await tx.table.createMany({

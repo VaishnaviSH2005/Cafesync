@@ -1,0 +1,65 @@
+# CafeOS on a server that ALREADY runs one PostgreSQL shared by several projects.
+# This file starts only the app (and its migration step). The database lives outside it.
+#
+#   1. Once, create CafeOS's own database + roles inside the shared Postgres:
+#        sh docker/shared-db-setup.sh
+#   2. Fill docker/.env  (copy docker/env.example; set DB_HOST, DB_PORT, the two CafeOS passwords, HTTP_PORT).
+#   3. docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build
+#
+# Each project on the server gets its own database, its own database users and its own port,
+# so one project can never read another's data.
+name: cafeos
+
+x-database-urls: &database-urls
+  DATABASE_URL: postgresql://cafeos_app:${CAFEOS_APP_PASSWORD:?set in docker/.env}@${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}/${DB_NAME:-cafeos}
+  ADMIN_DATABASE_URL: postgresql://cafeos_admin:${CAFEOS_ADMIN_PASSWORD:?set in docker/.env}@${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}/${DB_NAME:-cafeos}
+
+services:
+  migrate:
+    build: { context: .., target: tools }
+    image: cafeos-tools
+    environment: *database-urls
+    extra_hosts: ["host.docker.internal:host-gateway"] # lets the container reach Postgres running on the server itself
+    command: ["npx", "prisma", "migrate", "deploy"]
+
+  app:
+    build:
+      context: ..
+      target: app
+      args:
+        NEXT_PUBLIC_APP_URL: ${APP_URL:?set in docker/.env}
+    image: cafeos-app
+    restart: unless-stopped
+    environment:
+      <<: *database-urls
+      AUTH_SECRET: ${AUTH_SECRET:?set in docker/.env}
+      AUTH_URL: ${APP_URL}
+      AUTH_TRUST_HOST: "true"
+      SECRETS_KEY: ${SECRETS_KEY:?set in docker/.env}
+      CRON_SECRET: ${CRON_SECRET:?set in docker/.env}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-3000}:3000" # give every project its own port; Nginx is the only way in
+    volumes:
+      - uploads:/data/uploads
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  cron:
+    image: alpine:3.21
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command:
+      - sh
+      - -c
+      - |
+        echo '0 17 * * * wget -qO- --header="Authorization: Bearer '"$$CRON_SECRET"'" --post-data="" http://app:3000/api/cron/daily-summary' | crontab -
+        exec crond -f -l 8
+    depends_on: [app]
+
+volumes:
+  uploads:

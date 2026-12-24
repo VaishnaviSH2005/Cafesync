@@ -91,3 +91,53 @@ docker compose -f docker/compose.prod.yml --env-file docker/.env up -d --build
   To send errors to Sentry, hook it in `src/instrumentation.ts`.
 - **Scaling:** run one app container. Rate limits are kept in memory, so several containers would each
   count separately.
+
+## One server, many projects
+
+A "VM" (virtual machine, also called a VPS or cloud server) is one rented computer in a data centre. You do **not** need one
+per project. One decent server (4 GB RAM to start) can run CafeOS and your next projects together.
+
+How it fits together:
+
+| Piece | Shared or separate? | Why |
+|---|---|---|
+| The server and Docker | Shared | You pay once. |
+| **One PostgreSQL** | Shared | One program to back up, update and monitor. |
+| **A database + login users per project** | **Separate** | CafeOS can never read another project's data, and a bug in one cannot damage another. |
+| Nginx | Shared | One server block per domain, forwarding to that project's own port. |
+| Each project's app container | Separate | Deploy, restart or roll back one without touching the others. |
+| Port | Separate | CafeOS `3000`, next project `3001`, and so on (`HTTP_PORT` in `docker/.env`). |
+
+### Set it up
+
+1. **Install PostgreSQL once** on the server (`sudo apt install postgresql`), or run one Postgres container. Do not publish its port to the internet.
+2. **Create CafeOS's database and users inside it:**
+   ```bash
+   PGHOST=127.0.0.1 PGUSER=postgres PGPASSWORD='<postgres password>' \
+   CAFEOS_ADMIN_PASSWORD='<new long password>' CAFEOS_APP_PASSWORD='<another long password>' \
+   sh docker/shared-db-setup.sh
+   ```
+   It skips anything that already exists, so it is safe to run again. The `postgres` password is used only for that command and is never saved.
+3. **Fill `docker/.env`** from `docker/env.example`: the two CafeOS passwords above, `DB_HOST` (`host.docker.internal` if Postgres is on the server itself), `DB_PORT`, and `HTTP_PORT`.
+   If Postgres only listens on `127.0.0.1`, also add `listen_addresses = '*'` in `postgresql.conf` and one line in `pg_hba.conf` allowing `172.16.0.0/12` (Docker's address range) to log in with `scram-sha-256`. Keep the firewall closed on port 5432.
+4. **Start only the app:**
+   ```bash
+   docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build
+   ```
+5. **Nginx:** use `docker/nginx.shared.conf` as the pattern, one block per domain.
+6. **A new project later:** give it its own database and users the same way (copy `shared-db-setup.sh`, change the names), its own port, its own Nginx block. Nothing in CafeOS changes.
+
+### Backups with a shared Postgres
+
+Back up each project's database separately so one can be restored alone:
+
+```bash
+pg_dump -U postgres -Fc cafeos > /var/backups/cafeos-$(date +%F).dump
+pg_dump -U postgres -Fc <next project db> > /var/backups/<project>-$(date +%F).dump
+```
+
+Copy the files off the server too. Also keep the `uploads` volume of each project (`docker/backup.sh` shows how for CafeOS).
+
+### When to split later
+
+Move a project to its own server when it needs more resources than the others can spare, when a client demands their data live separately, or when one project's traffic slows the rest. Because each project already has its own database, moving it is a `pg_dump` and a restore.

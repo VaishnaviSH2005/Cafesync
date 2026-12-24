@@ -138,7 +138,7 @@ export async function refreshBill(tx: TenantTx, sessionId: string) {
 /** Close the visit: the table is free again and the next scan starts a fresh bill. */
 export async function closeSession(tx: TenantTx, sessionId: string) {
   const s = await tx.tableSession.update({ where: { id: sessionId }, data: { status: "CLOSED", closedAt: new Date() }, select: { tableId: true } });
-  await tx.table.update({ where: { id: s.tableId }, data: { status: "FREE" } });
+  await tx.table.update({ where: { id: s.tableId }, data: { status: "FREE", heldUntil: null } }); // a takeaway token is free for the next guest at once
   await tx.serviceRequest.updateMany({ where: { tableId: s.tableId, resolvedAt: null }, data: { resolvedAt: new Date() } });
 }
 

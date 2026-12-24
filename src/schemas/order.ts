@@ -24,7 +24,7 @@ export const placeOrderInput = z.object({
 });
 export type PlaceOrderInput = z.output<typeof placeOrderInput>;
 
-export const staffOrderInput = placeOrderInput.extend({ tableId: z.uuid() });
+export const staffOrderInput = placeOrderInput.extend({ tableId: z.uuid().optional() });
 
 export const orderActionInput = z.object({
   action: z.enum(["accept", "start", "ready", "serve", "cancel"]),

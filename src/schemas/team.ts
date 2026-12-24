@@ -16,6 +16,9 @@ export type StaffInput = z.output<typeof staffInput>;
 
 export const staffPatch = z.object({
   name: text(60).min(2).optional(),
+  /** The owner can change someone's sign-in address and set their password directly. */
+  email: z.email("Enter a valid email").trim().toLowerCase().max(120).optional(),
+  password: z.string().min(8, "Use at least 8 characters").max(200).optional(),
   role: z.enum(["MANAGER", "STAFF"]).optional(),
   preset: z.enum(["CASHIER", "WAITER", "KITCHEN", "CUSTOM"]).optional(),
   permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length).optional(),
@@ -58,7 +61,7 @@ export const subscriptionInput = z.object({
 
 export const invoiceAction = z.object({ action: z.enum(["paid", "void"]) });
 /** `upiPayments` is the paid UPI add-on; `invoice` (only when switching it on) also raises the add-on's invoice. */
-export const flagsInput = z.object({ onlinePayments: z.boolean(), reservations: z.boolean(), ordering: z.boolean(), upiPayments: z.boolean(), guestPhone: z.boolean(), reports: z.boolean(), customers: z.boolean(), invoice: z.boolean() }).partial();
+export const flagsInput = z.object({ onlinePayments: z.boolean(), reservations: z.boolean(), ordering: z.boolean(), upiPayments: z.boolean(), guestPhone: z.boolean(), rooms: z.boolean(), takeaway: z.boolean(), reports: z.boolean(), customers: z.boolean(), invoice: z.boolean() }).partial();
 export const announcementInput = z.object({
   title: text(100).min(3),
   body: text(1000).min(3),

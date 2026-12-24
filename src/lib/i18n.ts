@@ -4,6 +4,10 @@ export type Lang = "en" | "kn";
 const KN: Record<string, string> = {
   // Table page
   "You're at {table}": "ನೀವು {table} ನಲ್ಲಿದ್ದೀರಿ",
+  "You're in {table}": "ನೀವು {table} ನಲ್ಲಿದ್ದೀರಿ",
+  "Room service: order below and we'll bring it to your room.": "ರೂಮ್ ಸರ್ವಿಸ್: ಕೆಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ, ನಿಮ್ಮ ರೂಮ್‌ಗೆ ತರುತ್ತೇವೆ.",
+  "Your takeaway token: {table}": "ನಿಮ್ಮ ಟೇಕ್‌ಅವೇ ಟೋಕನ್: {table}",
+  "Order below. We'll call your token when it is ready, and you pay at the counter or from your phone.": "ಕೆಳಗೆ ಆರ್ಡರ್ ಮಾಡಿ. ಸಿದ್ಧವಾದಾಗ ನಿಮ್ಮ ಟೋಕನ್ ಕರೆಯುತ್ತೇವೆ. ಕೌಂಟರ್‌ನಲ್ಲಿ ಅಥವಾ ಫೋನ್‌ನಿಂದ ಪಾವತಿಸಿ.",
   "Table {n}": "ಟೇಬಲ್ {n}",
   "This café isn't taking orders from tables right now — please ask a member of staff. You can still browse the menu.": "ಈ ಕೆಫೆ ಈಗ ಟೇಬಲ್‌ನಿಂದ ಆರ್ಡರ್ ತೆಗೆದುಕೊಳ್ಳುತ್ತಿಲ್ಲ — ದಯವಿಟ್ಟು ಸಿಬ್ಬಂದಿಯನ್ನು ಕೇಳಿ. ನೀವು ಮೆನು ನೋಡಬಹುದು.",
   "Your orders": "ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳು",
@@ -99,6 +103,7 @@ const KN: Record<string, string> = {
   "Less spicy, no onions…": "ಕಡಿಮೆ ಖಾರ, ಈರುಳ್ಳಿ ಬೇಡ…",
   // Public café page
   "Reserve a table": "ಟೇಬಲ್ ಕಾಯ್ದಿರಿಸಿ",
+  "Order takeaway": "ಟೇಕ್‌ಅವೇ ಆರ್ಡರ್ ಮಾಡಿ",
   "Open now": "ಈಗ ತೆರೆದಿದೆ",
   "Closed now": "ಈಗ ಮುಚ್ಚಿದೆ",
   "Reserve": "ಕಾಯ್ದಿರಿಸಿ",

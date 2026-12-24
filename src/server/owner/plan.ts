@@ -9,7 +9,7 @@ export async function currentSubscription() {
 }
 
 const countFor: Record<LimitKind, () => Promise<number>> = {
-  tables: () => db.table.count({ where: { deletedAt: null } }),
+  tables: () => db.table.count({ where: { deletedAt: null, kind: "DINE_IN" } }), // takeaway tokens are free
   menuItems: () => db.menuItem.count({ where: { deletedAt: null } }),
   staff: () => db.user.count({ where: { deletedAt: null, role: { not: "OWNER" } } }),
 };

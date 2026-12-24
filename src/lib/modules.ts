@@ -15,14 +15,29 @@ export interface CafeModule {
   defaultOn: boolean;
   /** Café permissions that stop working for everybody in the café while this module is off. */
   removes?: readonly Permission[];
+  /** A basic need: every café has it, so the admin screen shows it as "always included" with no switch. */
+  basic?: true;
 }
 
+/** What every café always has. Shown on the Features page, never switched. */
+export const BASIC_FEATURES = [
+  { label: "Menu and categories", hint: "Dishes, prices, add-ons, photos, sold-out switch." },
+  { label: "Tables and QR codes", hint: "Floor plan, one QR per table, printable." },
+  { label: "Ordering from the table", hint: "Guests scan, order and see their bill; staff can also take orders." },
+  { label: "Kitchen screen", hint: "Live order tickets for the kitchen." },
+  { label: "Billing and cash payments", hint: "Raise bills, take cash and card, print receipts." },
+  { label: "Staff logins", hint: "Owner, kitchen and cashier logins from day one." },
+  { label: "Café public page", hint: "The café's own page with menu and photos." },
+] as const;
+
 export const CAFE_MODULES: readonly CafeModule[] = [
-  { key: "ordering", label: "Order from the table (QR)", hint: "Guests scan the table QR and order. Off: they can only read the menu.", defaultOn: true },
+  { key: "ordering", label: "Order from the table (QR)", hint: "Guests scan the table QR and order. Off: they can only read the menu.", defaultOn: true, basic: true },
   { key: "reservations", label: "Table reservations", hint: "Guests book a table from the café's page.", defaultOn: true },
   { key: "onlinePayments", label: "Online payments (Razorpay)", hint: "Guests pay the bill from their phone with the café's own Razorpay account.", defaultOn: true },
   { key: "upiPayments", label: "UPI payments", hint: "Paid add-on, ₹499 / 30 days. Guests pay straight to the café's UPI ID or scanner.", defaultOn: false },
   { key: "guestPhone", label: "Ask guests for a mobile number", hint: "The café can make guests enter their number after scanning.", defaultOn: true },
+  { key: "takeaway", label: "Takeaway tokens (no table)", hint: "One counter QR; every guest who scans gets a numbered token and must give a mobile number. Off: the takeaway QR and the Takeaway card are hidden.", defaultOn: true },
+  { key: "rooms", label: "Room service (rooms)", hint: "The café can add rooms, each with its own QR, and guests in a room order from their phone. Off: the Rooms screen is hidden.", defaultOn: false },
   { key: "reports", label: "Reports & analytics", hint: "Sales reports, today's numbers and CSV downloads.", defaultOn: true, removes: ["reports.view", "reports.own_shift"] },
   { key: "customers", label: "Guests, reviews & loyalty", hint: "The customer list, ratings and replies.", defaultOn: true, removes: ["customers.view", "feedback.reply"] },
 ];

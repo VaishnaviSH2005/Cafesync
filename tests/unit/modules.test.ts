@@ -23,4 +23,13 @@ describe("café modules", () => {
     expect([...withoutBlocked(all, { reports: false })].sort()).toEqual(["customers.view", "orders.view"]);
     expect([...withoutBlocked(all, { reports: false, customers: false })]).toEqual(["orders.view"]);
   });
+
+  it("keeps the basics out of the switches and the extras switchable", async () => {
+    const { BASIC_FEATURES, CAFE_MODULES } = await import("@/lib/modules");
+    expect(BASIC_FEATURES.length).toBeGreaterThan(5);
+    expect(CAFE_MODULES.filter((m) => m.basic).map((m) => m.key)).toEqual(["ordering"]);
+    expect(moduleOn({}, "takeaway")).toBe(true);
+    expect(moduleOn({}, "rooms")).toBe(false);
+    expect(moduleOn({ rooms: true }, "rooms")).toBe(true);
+  });
 });

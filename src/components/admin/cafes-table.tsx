@@ -64,7 +64,7 @@ export function CafesTable({ rows, header }: { rows: CafeRow[]; header: React.Re
                 <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${r.name}`} className="size-4 accent-cherry-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
                 <td className="px-4 py-3">
                   <Link href={`/admin/cafes/${r.id}`} className="font-semibold text-ink-900 hover:text-primary hover:underline">{r.name}</Link>
-                  <p className="text-xs text-muted-foreground">/{r.slug}</p>
+                  <p className="text-xs text-muted-foreground">/{r.slug}{r.status !== "PENDING" && r.status !== "REJECTED" && <> · <Link href={`/admin/cafes/${r.id}/features`} onClick={(e) => e.stopPropagation()} className="font-semibold text-primary hover:underline">Features</Link></>}</p>
                 </td>
                 <td className="px-4 py-3"><p>{r.owner}</p><p className="text-xs text-muted-foreground">{r.phone}</p></td>
                 <td className="px-4 py-3">{r.locality ? `${r.locality}, ` : ""}{r.city}</td>

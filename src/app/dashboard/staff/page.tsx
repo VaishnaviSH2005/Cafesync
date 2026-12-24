@@ -3,6 +3,7 @@ import { ToastProvider } from "@/components/ui/kit";
 import { requirePage } from "@/server/auth/page-guard";
 import { runWithTenant } from "@/server/db/context";
 import { staffFrom } from "@/server/activity";
+import { starterLogins } from "@/server/platform/default-team";
 import { activityLog, grantable, listStaff, recentShifts } from "@/server/owner/staff";
 import { StaffManager } from "./manager";
 
@@ -15,6 +16,7 @@ export default async function StaffPage() {
     staff: await listStaff(),
     shifts: await recentShifts(),
     activity: await activityLog(),
+    starters: await starterLogins(p.cafeId!),
   }));
   return (
     <ToastProvider>
