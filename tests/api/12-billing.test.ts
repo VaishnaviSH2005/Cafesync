@@ -129,10 +129,10 @@ describe("discounts, coupons and service charge", () => {
 
   it("validates coupons and counts their use only when paid", async () => {
     expect((await cashier.post("/api/v1/coupons", { code: "nope", type: "FLAT", value: 100 })).status).toBe(403);
-    const c = await json(manager.post("/api/v1/coupons", { code: "save20", type: "FLAT", value: 2000, minOrderPaise: 15_000, usageLimit: 1 }));
+    const c = await json(owner.post("/api/v1/coupons", { code: "save20", type: "FLAT", value: 2000, minOrderPaise: 15_000, usageLimit: 1 }));
     expect(c.status).toBe(201);
     expect(c.body.code).toBe("SAVE20");
-    expect((await manager.post("/api/v1/coupons", { code: "SAVE20", type: "FLAT", value: 100 })).status).toBe(409);
+    expect((await owner.post("/api/v1/coupons", { code: "SAVE20", type: "FLAT", value: 100 })).status).toBe(409);
 
     const small = await seat([{ itemId: dosa, quantity: 1 }]);
     expect((await raise(cashier, small.sessionId, { couponCode: "SAVE20" })).status).toBe(409);

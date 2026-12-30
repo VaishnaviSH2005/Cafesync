@@ -19,7 +19,7 @@ import type { OrderView } from "@/server/orders/core";
 
 interface Req { id: string; type: "CALL_WAITER" | "REQUEST_BILL" | "PAID_UPI"; createdAt: string; table: { number: number; label: string | null } }
 interface Props {
-  scope: "active" | "today"; orders: OrderView[]; phones: Record<string, string>; requests: Req[]; canOrder: boolean;
+  scope: "active" | "today"; orders: (OrderView & { payAt?: string })[]; canBill: boolean; phones: Record<string, string>; requests: Req[]; canOrder: boolean;
   allowed: Record<OrderAction, boolean>; stock: StockCategory[] | null;
 }
 
@@ -49,7 +49,7 @@ export function useLiveOrders() {
   }, [router]);
 }
 
-function Inner({ scope, orders, phones, requests, canOrder, allowed, stock }: Props) {
+function Inner({ scope, orders, phones, requests, canOrder, canBill, allowed, stock }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [cancelling, setCancelling] = useState<OrderView | null>(null);
@@ -119,7 +119,7 @@ function Inner({ scope, orders, phones, requests, canOrder, allowed, stock }: Pr
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock className="size-3" /> {mins < 1 ? "just now" : `${mins} min ago`}{o.source === "STAFF" ? " · by staff" : ""}{o.placedByName && o.source === "CUSTOMER" ? ` · ${o.placedByName}` : ""}</p>
                       {phones[o.id] && <a href={`tel:${phones[o.id]}`} className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-cherry-700 hover:underline"><Phone className="size-3" /> {phones[o.id]}</a>}
                     </div>
-                    <span className={cn("rounded-full px-3 py-1 text-xs font-bold", BADGE[o.status])}>{STATUS_LABEL[o.status as OrderStatus]}</span>
+                    <span className={cn("rounded-full px-3 py-1 text-xs font-bold", BADGE[o.status])}>{o.payAt ? "Waiting for payment" : STATUS_LABEL[o.status as OrderStatus]}</span>
                   </div>
                   <ul className="my-3 flex-1 space-y-1.5 text-[15px]">
                     {o.items.map((i) => (
@@ -135,7 +135,10 @@ function Inner({ scope, orders, phones, requests, canOrder, allowed, stock }: Pr
                   <div className="flex items-center justify-between gap-2 border-t pt-3">
                     <span className="font-semibold">{formatINR(o.subtotalPaise)}</span>
                     <div className="flex flex-wrap justify-end gap-2">
-                      {acts.map((a) => (
+                      {o.payAt && (canBill
+                        ? <Link href={`/dashboard/billing/${o.payAt}`} className={buttonVariants({ size: "sm" })}>Take payment</Link>
+                        : <span className="text-sm font-semibold text-amber-900">Waiting for payment</span>)}
+                      {acts.filter((a) => !(o.payAt && a === "accept")).map((a) => (
                         <Button key={a} size="sm" disabled={busyId === o.id} variant={a === "cancel" ? "outline" : "primary"}
                           onClick={() => (a === "cancel" ? setCancelling(o) : act(o, a))}>
                           {busyId === o.id && a !== "cancel" ? <Loader2 className="animate-spin" /> : a === "serve" ? <Check /> : a === "start" ? <ChefHat /> : null}{LABEL[a]}

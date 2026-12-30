@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import QRCode from "qrcode";
+import { qrDataUrl } from "@/lib/qr";
 import { moduleOn } from "@/lib/modules";
 import { db, tenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
@@ -20,7 +20,7 @@ export async function roomsAllowed() {
   return moduleOn(c.featureFlags, "rooms");
 }
 async function assertAllowed() {
-  if (!(await roomsAllowed())) throw ApiError.forbidden("Room service isn't switched on for your café. Ask CafeOS to allow it.");
+  if (!(await roomsAllowed())) throw ApiError.forbidden("Room service isn't switched on for your café. Ask CafeSync to allow it.");
 }
 
 export const roomLabel = (raw: string) => { const n = raw.trim().replace(/\s+/g, " "); return /^\d/.test(n) ? `Room ${n}` : n; };
@@ -34,7 +34,7 @@ export async function listRooms() {
 /** The rooms plus a QR picture for each, for the Rooms screen. */
 export async function roomsWithQr() {
   const rooms = await listRooms();
-  return Promise.all(rooms.map(async (r) => ({ ...r, qr: await QRCode.toDataURL(r.url, { margin: 2, width: 480, color: { dark: "#3f0a14", light: "#ffffff" } }) })));
+  return Promise.all(rooms.map(async (r) => ({ ...r, qr: qrDataUrl(r.url, { dark: "#3f0a14" }) })));
 }
 
 export async function addRooms(names: string[]) {

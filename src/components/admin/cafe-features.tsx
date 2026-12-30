@@ -3,23 +3,24 @@
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Switch, ToastProvider, useToast } from "@/components/ui/kit";
+import { inputCls, Switch, ToastProvider, useToast } from "@/components/ui/kit";
 import { UPI_ADDON } from "@/lib/addons";
 import { api } from "@/lib/api-client";
 import { BASIC_FEATURES, CAFE_MODULES } from "@/lib/modules";
 import { formatINR } from "@/lib/money";
 
 const GROUPS = [
-  { title: "What guests can do", keys: ["reservations", "onlinePayments", "upiPayments", "guestPhone", "takeaway", "rooms"] },
+  { title: "What guests can do", keys: ["reservations", "onlinePayments", "upiPayments", "guestPhone", "takeaway", "rooms", "googleReview"] },
   { title: "Screens the café's team can open", keys: ["reports", "customers"] },
 ] as const;
 
 /** One café's features: the basics every café has, and the extras the platform switches on or off. */
-export function CafeFeatures(props: { cafeId: string; flags: Record<string, boolean> }) {
+export function CafeFeatures(props: { cafeId: string; flags: Record<string, boolean>; googleReviewUrl: string }) {
   return <ToastProvider><Inner {...props} /></ToastProvider>;
 }
 
-function Inner({ cafeId, flags }: { cafeId: string; flags: Record<string, boolean> }) {
+function Inner({ cafeId, flags, googleReviewUrl }: { cafeId: string; flags: Record<string, boolean>; googleReviewUrl: string }) {
+  const [link, setLink] = useState(googleReviewUrl);
   const router = useRouter();
   const toast = useToast();
   const [invoice, setInvoice] = useState(true);
@@ -73,6 +74,16 @@ function Inner({ cafeId, flags }: { cafeId: string; flags: Record<string, boolea
                       </div>
                       {key === "upiPayments" && !flags[key] && (
                         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={invoice} onChange={(e) => setInvoice(e.target.checked)} className="size-4 accent-cherry-600" /> Raise the {formatINR(UPI_ADDON.pricePaise)} + GST invoice when turning on</label>
+                      )}
+                      {key === "googleReview" && flags[key] && (
+                        <form className="mt-2 flex gap-2" onSubmit={async (e) => {
+                          e.preventDefault();
+                          try { await api(`/api/admin/cafes/${cafeId}/features`, { method: "PUT", json: { googleReviewUrl: link.trim() } }); toast("ok", "Link saved"); router.refresh(); }
+                          catch (err) { toast("err", (err as Error).message); }
+                        }}>
+                          <input type="url" value={link} onChange={(e) => setLink(e.target.value)} aria-label="Google Maps review link" placeholder="https://g.page/r/…/review" className={inputCls} />
+                          <button type="submit" className="rounded-lg border px-3 text-sm font-semibold hover:bg-cream-200">Save</button>
+                        </form>
                       )}
                     </li>
                   );

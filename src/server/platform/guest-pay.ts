@@ -1,11 +1,12 @@
-import QRCode from "qrcode";
+import { qrDataUrl } from "@/lib/qr";
 import { upiDetails } from "@/lib/addons";
 import { upiLink } from "@/lib/billing";
 import { cafeSettings } from "@/lib/cafe-settings";
 import { confirmOnlinePayment, OPEN_SESSION, priceSession, saveBillCore } from "@/server/billing/core";
-import { queueBillPrint, tryPrint } from "@/server/billing/print";
+import { queueBillPrint, queueKot, tryPrint } from "@/server/billing/print";
 import { buildReceipt } from "@/server/billing/receipt";
 import { gatewayFor } from "@/server/billing/razorpay";
+import { sendReviewRequest } from "@/server/reviews";
 import { adminDb, db, tenantTx } from "@/server/db/client";
 import { runWithTenant } from "@/server/db/context";
 import { ApiError } from "@/server/http";
@@ -47,7 +48,7 @@ export async function guestBill(token: string) {
         gstInclusive: table.cafe.gstInclusive,
         upi,
         upiId: upi ? payee.upiId : null,
-        scanner: own ?? (upi ? await QRCode.toDataURL(upi, { margin: 1, width: 360 }) : null),
+        scanner: own ?? (upi ? qrDataUrl(upi, { margin: 1, width: 360 }) : null),
         ownScanner: !!own,
         online: onlineAllowed(table.cafe.featureFlags) && !!gatewayFor(table.cafe.settings),
       },
@@ -74,9 +75,13 @@ export async function startOnlinePayment(token: string) {
   });
 }
 
-async function afterConfirm(billId: string) {
+async function afterConfirm(billId: string, released: string[] = []) {
+  for (const id of released) await tryPrint(() => queueKot(id));
   const bill = await db.bill.findFirstOrThrow({ where: { id: billId }, select: { status: true } });
-  if (bill.status === "PAID") await tryPrint(() => queueBillPrint(billId));
+  if (bill.status === "PAID") {
+    await tryPrint(() => queueBillPrint(billId));
+    await sendReviewRequest(billId);
+  }
   return bill.status;
 }
 
@@ -88,7 +93,7 @@ export async function verifyOnlinePayment(token: string, a: { orderId: string; p
     if (!gateway?.verifyCheckout(a.orderId, a.paymentId, a.signature)) throw ApiError.badRequest("We couldn't verify that payment");
     const r = await tenantTx((tx) => confirmOnlinePayment(tx, a.orderId, a.paymentId));
     if (!r.matched) throw ApiError.notFound("Payment not found");
-    const status = await afterConfirm(r.billId);
+    const status = await afterConfirm(r.billId, r.released);
     return { status, receipt: `/receipt/${receiptToken(table.cafeId, r.billId)}` };
   });
 }
@@ -105,7 +110,7 @@ export async function razorpayWebhook(slug: string, rawBody: string, signature: 
 
   return runWithTenant({ cafeId: cafe.id, actorType: "customer" }, async () => {
     const r = await tenantTx((tx) => confirmOnlinePayment(tx, payment.order_id!, payment.id!));
-    if (r.matched && !r.replay) await afterConfirm(r.billId);
+    if (r.matched && !r.replay) await afterConfirm(r.billId, r.released);
     return { matched: r.matched, replay: r.matched ? r.replay : false };
   });
 }

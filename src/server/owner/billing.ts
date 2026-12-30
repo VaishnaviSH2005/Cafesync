@@ -4,10 +4,12 @@ import { istDayRange, todayIST } from "@/lib/reservation-rules";
 import { cafeSettings } from "@/lib/cafe-settings";
 import type { billOptionsInput, CouponInput, paymentInput } from "@/schemas/billing";
 import { logActivity, type Staff } from "@/server/activity";
-import { closeSession, lockSession, OPEN_SESSION, priceSession, recordPayment, refreshBill, saveBillCore } from "@/server/billing/core";
-import { queueBillPrint, tryPrint } from "@/server/billing/print";
+import { closeSession, lockSession, OPEN_SESSION, paysFirst, priceSession, recordPayment, refreshBill, saveBillCore } from "@/server/billing/core";
+import { queueBillPrint, queueKot, tryPrint } from "@/server/billing/print";
 import { buildReceipt, tableName } from "@/server/billing/receipt";
 import { db, tenantTx } from "@/server/db/client";
+import { whatsappAutomatic } from "@/server/notify";
+import { reviewOn, reviewRequest, sendReviewRequest } from "@/server/reviews";
 import { ApiError } from "@/server/http";
 import { signToken } from "@/server/security/signed";
 import { requireTenant } from "@/server/db/context";
@@ -23,7 +25,7 @@ export async function billingFloor() {
       orderBy: { openedAt: "asc" },
       include: {
         table: { select: { id: true, number: true, label: true } },
-        bill: { select: { id: true, billNo: true, totalPaise: true, paidPaise: true } },
+        bill: { select: { id: true, billNo: true, status: true, totalPaise: true, paidPaise: true } },
         orders: { select: { status: true, items: { where: { status: { not: "CANCELLED" } }, select: { lineTotalPaise: true, quantity: true } } } },
         requests: { where: { resolvedAt: null }, select: { type: true } },
       },
@@ -31,7 +33,7 @@ export async function billingFloor() {
     db.table.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { number: "asc" }, select: { id: true, number: true, label: true } }),
   ]);
 
-  const open = sessions.map((s) => {
+  const open = sessions.filter((s) => s.bill?.status !== "PAID").map((s) => {
     const live = s.orders.filter((o) => o.status !== "CANCELLED");
     const items = live.flatMap((o) => o.items);
     return {
@@ -73,9 +75,14 @@ export async function billScreen(sessionId: string) {
   const priced = await tenantTx((tx) => priceSession(tx, sessionId));
   const cafe = await db.cafe.findFirstOrThrow({ select: { gstInclusive: true, serviceChargeBps: true, settings: true, featureFlags: true } });
   const payments = priced.bill ? await db.payment.findMany({ where: { billId: priced.bill.id, status: "SUCCEEDED" }, orderBy: { createdAt: "asc" } }) : [];
-  const pending = await db.order.count({ where: { sessionId, status: "PENDING_CONFIRMATION" } });
+  const cafeNow = await db.cafe.findFirstOrThrow({ select: { settings: true, featureFlags: true } });
+  const reviewRequired = reviewOn(cafeNow.featureFlags, cafeNow.settings);
+  const review = priced.bill && reviewRequired ? await reviewRequest(priced.bill.id) : null;
+  const guest = reviewRequired ? await db.tableSession.findFirst({ where: { id: sessionId }, select: { customer: { select: { phone: true } } } }) : null;
+  const pending = (await tenantTx((tx) => paysFirst(tx, sessionId))) ? 0 : await db.order.count({ where: { sessionId, status: "PENDING_CONFIRMATION" } });
 
   return {
+    review: { required: reviewRequired, automatic: whatsappAutomatic(), share: review ? { phone: review.phone, text: review.text } : null },
     session: { id: session.id, status: session.status, openedAt: session.openedAt.toISOString(), table: { id: session.table.id, name: tableName(session.table) } },
     items: priced.items.map((i) => ({
       id: i.id, orderId: i.order.id, orderNo: i.order.orderNo, name: i.nameSnapshot, qty: i.quantity, lineTotalPaise: i.lineTotalPaise,
@@ -84,9 +91,10 @@ export async function billScreen(sessionId: string) {
     pendingOrders: pending,
     totals: priced.bill && priced.bill.status !== "OPEN" ? { ...priced.totals, totalPaise: priced.bill.totalPaise } : priced.totals,
     options: {
-      discountType: priced.discountType, discountValue: priced.discountValue, couponCode: priced.coupon?.code ?? "",
+      // An offer is not a typed-in discount, so the discount boxes stay empty for it.
+      discountType: priced.offer ? ("NONE" as const) : priced.discountType, discountValue: priced.offer ? 0 : priced.discountValue, offer: priced.offer?.title ?? "", couponCode: priced.coupon?.code ?? "",
       serviceChargeWaived: priced.waived, tipPaise: priced.totals.tipPaise,
-      customerName: priced.bill?.customerName ?? "", customerPhone: priced.bill?.customerPhone ?? "",
+      customerName: priced.bill?.customerName ?? "", customerPhone: priced.bill?.customerPhone ?? guest?.customer?.phone ?? "",
     },
     gstInclusive: cafe.gstInclusive,
     serviceChargeBps: cafe.serviceChargeBps,
@@ -102,10 +110,11 @@ export async function billScreen(sessionId: string) {
 
 export async function saveBill(sessionId: string, input: z.output<typeof billOptionsInput>, staff: Staff, canDiscount: boolean) {
   const current = await db.bill.findFirst({ where: { sessionId }, include: { coupon: { select: { code: true } } } });
-  // Discounts and waivers are money decisions; coupons are pre-approved by whoever created them.
+  // Discounts and waivers are money decisions; coupons and offers are pre-approved by whoever created them.
+  const preset = !!(current?.coupon || current?.offerId);
   const changesDiscount =
-    (input.discountType !== undefined && input.discountType !== (current?.coupon ? "NONE" : (current?.discountType ?? "NONE"))) ||
-    (input.discountType !== "NONE" && input.discountValue !== undefined && !current?.coupon && input.discountValue !== (current?.discountValue ?? 0));
+    (input.discountType !== undefined && input.discountType !== (preset ? "NONE" : (current?.discountType ?? "NONE"))) ||
+    (input.discountType !== "NONE" && input.discountValue !== undefined && !preset && input.discountValue !== (current?.discountValue ?? 0));
   if (changesDiscount && !canDiscount) throw ApiError.forbidden("You don't have permission to give discounts");
 
   const bill = await tenantTx(async (tx) => {
@@ -206,8 +215,21 @@ export async function cancelOrderItem(orderId: string, itemId: string, reason: s
 }
 
 export async function takePayment(billId: string, input: z.output<typeof paymentInput>, staff: Staff) {
-  const result = await tenantTx((tx) => recordPayment(tx, billId, { ...input, meta: { byUserId: staff.userId, by: staff.name } }));
+  const { customerPhone, ...payment } = input;
+  const cafeNow = await db.cafe.findFirstOrThrow({ select: { settings: true, featureFlags: true } });
+  const result = await tenantTx(async (tx) => {
+    if (reviewOn(cafeNow.featureFlags, cafeNow.settings)) {
+      const bill = await tx.bill.findFirst({ where: { id: billId }, select: { status: true, customerPhone: true, session: { select: { customer: { select: { phone: true } } } } } });
+      if (bill?.status === "OPEN") {
+        if (customerPhone) await tx.bill.update({ where: { id: billId }, data: { customerPhone } });
+        else if (!bill.customerPhone && !bill.session.customer) throw ApiError.badRequest("Enter the guest's mobile number first (needed for the WhatsApp review)");
+      }
+    }
+    return recordPayment(tx, billId, { ...payment, meta: { byUserId: staff.userId, by: staff.name } });
+  });
   if (result.status === "PAID" && !result.replay) {
+    await sendReviewRequest(billId);
+    for (const id of ("released" in result && result.released) || []) await tryPrint(() => queueKot(id));
     const cafe = await db.cafe.findFirstOrThrow({ select: { settings: true } });
     if (cafeSettings(cafe.settings).billing.autoPrintBill) await tryPrint(() => queueBillPrint(billId));
   }

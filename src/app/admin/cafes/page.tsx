@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AddCafe } from "@/components/admin/add-cafe";
+import { CafeFilters } from "@/components/admin/cafe-filters";
 import { CafesTable } from "@/components/admin/cafes-table";
-import { Button } from "@/components/ui/button";
 import type { CafeStatus } from "@/generated/prisma/enums";
 import { requirePage } from "@/server/auth/page-guard";
 import { cafeFacets, listCafes, SORTABLE, type SortKey } from "@/server/platform/cafes";
@@ -12,7 +13,6 @@ export const dynamic = "force-dynamic";
 
 const STATUSES: CafeStatus[] = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"];
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const select = "h-10 rounded-lg border border-input bg-card px-3 text-sm focus-visible:border-cherry-400 focus-visible:ring-4 focus-visible:ring-cherry-100 focus-visible:outline-none";
 
 export default async function CafesPage({ searchParams }: PageProps<"/admin/cafes">) {
   await requirePage({ roles: ["SUPER_ADMIN"] });
@@ -44,9 +44,12 @@ export default async function CafesPage({ searchParams }: PageProps<"/admin/cafe
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <div>
-        <p className="text-sm font-semibold text-primary">Registry</p>
-        <h1 className="mt-1 font-serif text-4xl font-semibold">Cafés</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-primary">Registry</p>
+          <h1 className="mt-1 font-serif text-4xl font-semibold">Cafés</h1>
+        </div>
+        <AddCafe />
       </div>
 
       {done !== undefined && (
@@ -55,24 +58,8 @@ export default async function CafesPage({ searchParams }: PageProps<"/admin/cafe
         </p>
       )}
 
-      <form className="flex flex-wrap items-center gap-2" role="search">
-        <div className="relative min-w-60 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
-          <input name="q" defaultValue={q.q} placeholder="Search name, owner, phone, area…" aria-label="Search cafés"
-            className="h-10 w-full rounded-lg border border-input bg-card pr-3 pl-9 text-sm focus-visible:border-cherry-400 focus-visible:ring-4 focus-visible:ring-cherry-100 focus-visible:outline-none" />
-        </div>
-        <select name="status" defaultValue={q.status ?? ""} aria-label="Status" className={select}>
-          <option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{s[0] + s.slice(1).toLowerCase()}</option>)}
-        </select>
-        <select name="city" defaultValue={q.city ?? ""} aria-label="City" className={select}>
-          <option value="">All cities</option>{facets.cities.map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select name="plan" defaultValue={q.plan ?? ""} aria-label="Plan" className={select}>
-          <option value="">All plans</option>{facets.plans.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-        </select>
-        <Button type="submit" size="sm" className="h-10">Apply</Button>
-        {(q.q || q.status || q.city || q.plan) && <Link href="/admin/cafes" className="text-sm font-semibold text-primary hover:underline">Clear</Link>}
-      </form>
+      <CafeFilters value={{ q: q.q ?? "", status: q.status ?? "", city: q.city ?? "", plan: q.plan ?? "" }} sort={data.sort} dir={data.dir} cities={facets.cities} plans={facets.plans}
+        statuses={[{ value: "", label: "All", count: Object.values(facets.counts).reduce((a, b) => a + b, 0) }, ...STATUSES.map((s) => ({ value: s, label: s[0] + s.slice(1).toLowerCase(), count: facets.counts[s] ?? 0 }))]} />
 
       <CafesTable
         header={<>{th("name", "Café")}{th(null, "Owner")}{th("city", "Area")}{th(null, "Plan")}{th("status", "Status")}{th("createdAt", "Registered")}</>}

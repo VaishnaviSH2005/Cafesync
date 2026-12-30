@@ -58,7 +58,7 @@ export function Modal({ open, onClose, title, children, wide, side }: { open: bo
             className={cn("relative flex max-h-[92vh] w-full flex-col overflow-hidden bg-card shadow-2xl outline-none", side ? "h-full max-w-xl" : cn("rounded-t-2xl sm:rounded-2xl", wide ? "max-w-3xl" : "max-w-lg"))}>
             <div className="flex items-center justify-between border-b px-5 py-4">
               <h2 className="font-serif text-xl font-semibold">{title}</h2>
-              <button onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-ink-500 hover:bg-cream-200"><X className="size-5" /></button>
+              <button onClick={onClose} aria-label="Close" className="tap rounded-lg p-1.5 text-ink-500 hover:bg-cream-200"><X className="size-5" /></button>
             </div>
             <div className="overflow-y-auto p-5">{children}</div>
           </motion.div>
@@ -119,7 +119,7 @@ export function ImageUpload({ kind, value, onChange, label, className, rounded }
         ) : (
           <span className="flex flex-col items-center gap-1 px-2 text-center text-xs font-semibold">{busy ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}{label}</span>
         )}
-        {value && <span className="absolute inset-x-0 bottom-0 bg-ink-900/60 py-1 text-center text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">Change</span>}
+        {value && <span className="absolute inset-x-0 bottom-0 bg-ink-900/60 py-1 text-center text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">Change</span>}
         {busy && value && <span className="absolute inset-0 flex items-center justify-center bg-white/60"><Loader2 className="size-5 animate-spin" /></span>}
       </button>
       {value && <button type="button" onClick={() => onChange(null)} className="mt-1 text-xs font-semibold text-muted-foreground hover:text-destructive">Remove</button>}

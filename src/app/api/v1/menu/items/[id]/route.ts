@@ -16,6 +16,7 @@ export const PATCH = withAuth<{ id: string }>({ permission: ["menu.manage", "men
     const extra = Object.keys(body).filter((k) => !(AVAILABILITY_KEYS as readonly string[]).includes(k));
     if (extra.length) throw ApiError.forbidden("You can only mark items available or sold out");
   }
+  if (principal.role !== "OWNER") delete body.taxBps; // GST is the owner's to set
   return Response.json(await updateItem(id(params.id), body, principal.userId));
 });
 export const DELETE = withAuth<{ id: string }>({ permission: "menu.manage" }, async ({ params }) => {

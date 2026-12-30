@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { PWA_ICONS } from "@/lib/pwa-icons";
 
-/** Install CafeOS on a counter tablet: it opens on the dashboard. */
+/** Install CafeSync on a counter tablet: it opens on the dashboard. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CafeOS",
-    short_name: "CafeOS",
+    name: "CafeSync",
+    short_name: "CafeSync",
     description: "QR ordering, kitchen display and billing for cafés.",
     start_url: "/dashboard",
     scope: "/",

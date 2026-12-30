@@ -21,11 +21,11 @@ export async function getOverview() {
   ]);
 
   const checklist = [
-    { id: "logo", label: "Add your logo and cover photo", done: !!cafe.logoUrl && !!cafe.coverUrl, href: "/dashboard/profile" },
+    { id: "logo", label: "Add your logo and cover photo", done: !!cafe.logoUrl && !!cafe.coverUrl, href: "/dashboard/settings?tab=cafe" },
     { id: "menu", label: "Build your menu (at least 5 items)", done: items >= 5, href: "/dashboard/menu" },
     { id: "tables", label: "Add your tables", done: tables > 0, href: "/dashboard/tables" },
     { id: "floor", label: "Place every table on the floor plan", done: tables > 0 && placed === tables, href: "/dashboard/tables" },
-    { id: "gallery", label: "Add 3+ photos of your café", done: photos >= 3, href: "/dashboard/profile" },
+    { id: "gallery", label: "Add 3+ photos of your café", done: photos >= 3, href: "/dashboard/settings?tab=photos" },
     { id: "qr", label: "Print the QR codes and put them on the tables", done: false, href: "/dashboard/tables/qr", manual: true },
   ];
   return {

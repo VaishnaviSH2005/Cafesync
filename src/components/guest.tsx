@@ -55,7 +55,7 @@ export function GuestControls({ className }: { className?: string }) {
           <button key={k} role="radio" aria-checked={g.lang === k} onClick={() => g.setLang(k)} className={cn("rounded-full px-3 py-1", g.lang === k ? "bg-white text-neutral-900" : "text-white")}>{label}</button>
         ))}
       </div>
-      <button onClick={g.toggleDark} aria-label={g.dark ? "Use light theme" : "Use dark theme"} aria-pressed={g.dark} className="flex size-8 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur">
+      <button onClick={g.toggleDark} aria-label={g.dark ? "Use light theme" : "Use dark theme"} aria-pressed={g.dark} className="tap flex size-8 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur">
         {g.dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
       </button>
     </div>

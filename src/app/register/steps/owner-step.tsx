@@ -83,7 +83,7 @@ export function OwnerStep({
 
   return (
     <div className="space-y-5">
-      <SectionTitle title="Let's start with you" sub="You'll be the owner of this café on CafeOS." />
+      <SectionTitle title="Let's start with you" sub="You'll be the owner of this café on CafeSync." />
 
       <Field label="Your full name" htmlFor="ownerName" error={errors.ownerName?.message}>
         <Input id="ownerName" autoComplete="name" placeholder="e.g. Ravi Kumar" aria-invalid={!!errors.ownerName} {...register("ownerName")} />

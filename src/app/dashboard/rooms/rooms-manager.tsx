@@ -1,6 +1,7 @@
 "use client";
 
 import { BedDouble, Download, Loader2, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -45,10 +46,10 @@ function Inner({ rooms }: { rooms: Room[] }) {
     <div>
       <PageHeader title="Rooms" sub={`${rooms.length} room${rooms.length === 1 ? "" : "s"} · room service`}
         actions={<>
-          {rooms.length > 0 && <Button variant="outline" onClick={() => window.print()}><Printer /> Print QR codes</Button>}
+          {rooms.length > 0 && <Link href="/dashboard/tables/qr?only=rooms" className={buttonVariants({ variant: "outline" })}><Printer /> Print QR codes</Link>}
           <Button onClick={() => setAdding(true)}><Plus /> Add rooms</Button>
         </>} />
-      <p className="mb-5 text-sm text-muted-foreground print:hidden">Stick each room&apos;s QR code in the room. A guest scans it and orders food to the room. The order reaches the kitchen like any other, and the bill is kept under the room&apos;s name until it is paid.</p>
+      <p className="mb-5 text-sm text-muted-foreground print:hidden">Guests scan the QR in their room to order.</p>
 
       {rooms.length === 0 ? (
         <Empty icon={<BedDouble className="size-6" />} title="No rooms yet" sub="Add your room numbers and we'll make a QR code for each." action={<Button onClick={() => setAdding(true)}><Plus /> Add rooms</Button>} />

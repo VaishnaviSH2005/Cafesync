@@ -41,8 +41,13 @@ function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) 
   useEffect(() => { movedRef.current = moved; }, [moved]);
 
   const { tables, zones } = data;
+  const [floorName, setFloorName] = useState<string | null>(null);
+  const hasUnzoned = tables.some((t) => !t.zoneId);
+  const floors = [...(hasUnzoned || zones.length === 0 ? [""] : []), ...zones.map((z) => z.name)];
+  const floor = floorName != null && floors.includes(floorName) ? floorName : floors[0];
+  const floorId = zones.find((z) => z.name === floor)?.id ?? "";
   const plan = tables.map((t) => toPlan(t, zones, moved[t.id]));
-  const unplaced = tables.filter((t) => t.posX == null && !moved[t.id]);
+  const unplaced = tables.filter((t) => t.posX == null && !moved[t.id] && (t.zoneId ?? "") === floorId);
   const sel = tables.find((t) => t.id === selected) ?? null;
 
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -66,7 +71,7 @@ function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) 
   const autoArrange = () => {
     const per = 5;
     const next: typeof moved = {};
-    tables.forEach((t, i) => { next[t.id] = { x: Math.min(95, 14 + (i % per) * 18), y: Math.min(88, 24 + Math.floor(i / per) * 24) }; });
+    tables.filter((t) => (t.zoneId ?? "") === floorId).forEach((t, i) => { next[t.id] = { x: Math.min(95, 14 + (i % per) * 18), y: Math.min(88, 24 + Math.floor(i / per) * 24) }; });
     setMoved(next);
     setTimeout(saveLayout, 50);
   };
@@ -79,7 +84,7 @@ function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) 
         actions={
           <>
             <Segmented value={view} onChange={setView} options={[{ value: "plan", label: <span className="flex items-center gap-1.5"><LayoutGrid className="size-4" /> Floor plan</span> }, { value: "list", label: <span className="flex items-center gap-1.5"><List className="size-4" /> List</span> }]} />
-            <Button variant="outline" onClick={() => setZonesOpen(true)}>Zones</Button>
+            <Button variant="outline" onClick={() => setZonesOpen(true)}><Plus /> Floors & areas</Button>
             <Link href="/dashboard/tables/qr" className={buttonVariants({ variant: "outline" })}><Printer /> Print QR codes</Link>
             <Button onClick={() => setBulkOpen(true)}><Plus /> Add tables</Button>
           </>
@@ -87,12 +92,12 @@ function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) 
       />
 
       {tables.length === 0 ? (
-        <Empty icon={<QrCode className="size-6" />} title="No tables yet" sub="Tell us how many tables you have. We'll number them, lay them out on a floor plan and make a QR code for each one."
+        <Empty icon={<QrCode className="size-6" />} title="No tables yet" sub="Enter how many. We number them and make the QR codes."
           action={<Button onClick={() => setBulkOpen(true)}><Plus /> Add your tables</Button>} />
       ) : view === "plan" ? (
         <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
           <div>
-            <FloorPlan tables={plan} mode="edit" selectedId={selected} onSelect={setSelected}
+            <FloorPlan floors={floors} floor={floor} onFloor={setFloorName} tables={plan} mode="edit" selectedId={selected} onSelect={setSelected}
               onMove={(id, x, y) => setMoved((m) => ({ ...m, [id]: { x, y } }))} onMoveEnd={saveLayout} hint="Place your tables from the tray below." />
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               <span>Drag tables to match your café. Changes save automatically.</span>
@@ -123,7 +128,7 @@ function Inner({ data, takeawayQr }: { data: Data; takeawayQr: string | null }) 
 
       {data.takeaway.allowed && <TakeawayCard slots={data.takeaway.slots} inUse={data.takeaway.inUse} url={data.takeaway.url} qr={takeawayQr} />}
 
-      <BulkModal open={bulkOpen} zones={zones} onClose={() => setBulkOpen(false)} onDone={() => router.refresh()} />
+      <BulkModal key={`${floorId}-${bulkOpen}`} initialZone={floorId} open={bulkOpen} zones={zones} onClose={() => setBulkOpen(false)} onDone={() => router.refresh()} />
       <ZonesModal open={zonesOpen} zones={zones} onClose={() => setZonesOpen(false)} run={run} />
     </div>
   );
@@ -141,7 +146,7 @@ function Inspector({ t, zones, run, onUnplace, onDeleted }: { t: T; zones: Data[
     <div className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
       <div className="flex items-center justify-between">
         <h3 className="font-serif text-xl font-semibold">{tableName(t)}</h3>
-        <button aria-label="Delete table" className="rounded-md p-1.5 text-ink-400 hover:bg-cherry-50 hover:text-destructive"
+        <button aria-label="Delete table" className="tap rounded-md p-1.5 text-ink-400 hover:bg-cherry-50 hover:text-destructive"
           onClick={async () => { if (confirm(`Delete ${tableName(t)}? Its QR code will stop working.`) && (await run(() => api(`/api/v1/tables/${t.id}`, { method: "DELETE" }), "Table deleted"))) onDeleted(); }}><Trash2 className="size-4" /></button>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -151,9 +156,9 @@ function Inspector({ t, zones, run, onUnplace, onDeleted }: { t: T; zones: Data[
       <div>
         <p className="mb-1.5 text-sm font-semibold">Seats</p>
         <div className="inline-flex items-center rounded-lg border">
-          <button aria-label="Fewer seats" className="p-2.5 hover:bg-cream-200" onClick={() => t.capacity > 1 && patch({ capacity: t.capacity - 1 })}><Minus className="size-4" /></button>
+          <button aria-label="Fewer seats" className="tap p-2.5 hover:bg-cream-200" onClick={() => t.capacity > 1 && patch({ capacity: t.capacity - 1 })}><Minus className="size-4" /></button>
           <span className="w-10 text-center font-semibold" aria-live="polite">{t.capacity}</span>
-          <button aria-label="More seats" className="p-2.5 hover:bg-cream-200" onClick={() => t.capacity < 30 && patch({ capacity: t.capacity + 1 })}><Plus className="size-4" /></button>
+          <button aria-label="More seats" className="tap p-2.5 hover:bg-cream-200" onClick={() => t.capacity < 30 && patch({ capacity: t.capacity + 1 })}><Plus className="size-4" /></button>
         </div>
       </div>
       <div>
@@ -163,9 +168,9 @@ function Inspector({ t, zones, run, onUnplace, onDeleted }: { t: T; zones: Data[
       <Field label={`Rotation · ${rot}°`}>
         <input type="range" min={0} max={345} step={15} value={rot} className="w-full accent-cherry-600" onChange={(e) => setRot(Number(e.target.value))} onPointerUp={() => rot !== t.rotation && patch({ rotation: rot })} onKeyUp={() => rot !== t.rotation && patch({ rotation: rot })} />
       </Field>
-      <Field label="Zone">
+      <Field label="Floor / area">
         <Select value={t.zoneId ?? ""} onChange={(e) => patch({ zoneId: e.target.value || null })}>
-          <option value="">No zone</option>
+          <option value="">Main floor</option>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
         </Select>
       </Field>
@@ -176,6 +181,7 @@ function Inspector({ t, zones, run, onUnplace, onDeleted }: { t: T; zones: Data[
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img key={qrKey} src={`/api/v1/tables/${t.id}/qr?v=${qrKey}`} alt={`QR code for ${tableName(t)}`} className="size-24 rounded-lg border bg-white p-1" />
           <div className="flex flex-col gap-2">
+            <Link className={buttonVariants({ size: "sm" })} href={`/dashboard/tables/qr?only=${t.id}`}><Printer /> Print</Link>
             <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/api/v1/tables/${t.id}/qr?format=png&download=1`}><Download /> PNG</a>
             <a className={buttonVariants({ variant: "outline", size: "sm" })} href={`/t/${t.token}`} target="_blank" rel="noopener noreferrer">Test scan</a>
           </div>
@@ -196,7 +202,7 @@ function ListView({ tables, zones, run }: { tables: T[]; zones: Data["zones"]; r
     <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
       <table className="w-full text-sm">
         <thead className="border-b bg-cream-100 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          <tr><th className="px-4 py-3">QR</th><th className="px-4 py-3">Table</th><th className="px-4 py-3">Seats</th><th className="px-4 py-3">Zone</th><th className="px-4 py-3">Floor plan</th><th className="px-4 py-3" /></tr>
+          <tr><th className="px-4 py-3">QR</th><th className="px-4 py-3">Table</th><th className="px-4 py-3">Seats</th><th className="px-4 py-3">Floor / area</th><th className="px-4 py-3">Floor plan</th><th className="px-4 py-3" /></tr>
         </thead>
         <tbody className="divide-y">
           {tables.map((t) => (
@@ -207,6 +213,7 @@ function ListView({ tables, zones, run }: { tables: T[]; zones: Data["zones"]; r
               <td className="px-4 py-2">{zones.find((z) => z.id === t.zoneId)?.name ?? "—"}</td>
               <td className="px-4 py-2">{t.posX == null ? <span className="text-gold-600">Not placed</span> : "Placed"}</td>
               <td className="px-4 py-2 text-right whitespace-nowrap">
+                <Link className={buttonVariants({ variant: "ghost", size: "sm" })} href={`/dashboard/tables/qr?only=${t.id}`}><Printer /> Print</Link>
                 <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={`/api/v1/tables/${t.id}/qr?format=png&download=1`}><Download /> PNG</a>
                 <Button size="sm" variant="ghost" className="text-destructive" onClick={() => confirm(`Delete ${tableName(t)}?`) && run(() => api(`/api/v1/tables/${t.id}`, { method: "DELETE" }), "Table deleted")}><Trash2 /></Button>
               </td>
@@ -219,12 +226,12 @@ function ListView({ tables, zones, run }: { tables: T[]; zones: Data["zones"]; r
 }
 
 // ── Add tables ──────────────────────────────────────────────────────────────
-function BulkModal({ open, zones, onClose, onDone }: { open: boolean; zones: Data["zones"]; onClose: () => void; onDone: () => void }) {
+function BulkModal({ initialZone, open, zones, onClose, onDone }: { initialZone: string; open: boolean; zones: Data["zones"]; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const [count, setCount] = useState("6");
   const [seats, setSeats] = useState("4");
   const [shape, setShape] = useState<"ROUND" | "SQUARE" | "RECT">("SQUARE");
-  const [zoneId, setZoneId] = useState("");
+  const [zoneId, setZoneId] = useState(initialZone);
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
@@ -246,7 +253,7 @@ function BulkModal({ open, zones, onClose, onDone }: { open: boolean; zones: Dat
           <Segmented value={shape} onChange={setShape} options={[{ value: "ROUND", label: "Round" }, { value: "SQUARE", label: "Square" }, { value: "RECT", label: "Long" }]} />
         </div>
         {zones.length > 0 && (
-          <Field label="Zone"><Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}><option value="">No zone</option>{zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</Select></Field>
+          <Field label="Floor / area"><Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}><option value="">Main floor</option>{zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}</Select></Field>
         )}
         <p className="text-sm text-muted-foreground">Tables are numbered after your existing ones and placed on the floor plan automatically. You can drag them afterwards.</p>
         <div className="flex justify-end"><Button onClick={go} disabled={busy || !Number(count) || !Number(seats)}>{busy ? "Adding…" : `Add ${Number(count) || 0} table${Number(count) === 1 ? "" : "s"}`}</Button></div>
@@ -259,19 +266,19 @@ function BulkModal({ open, zones, onClose, onDone }: { open: boolean; zones: Dat
 function ZonesModal({ open, zones, onClose, run }: { open: boolean; zones: Data["zones"]; onClose: () => void; run: (fn: () => Promise<unknown>, ok?: string) => Promise<boolean> }) {
   const [name, setName] = useState("");
   return (
-    <Modal open={open} onClose={onClose} title="Zones">
-      <p className="mb-4 text-sm text-muted-foreground">Group tables by area — “AC hall”, “Garden”, “Terrace” — so staff and guests know where to look.</p>
+    <Modal open={open} onClose={onClose} title="Floors & areas">
+      <p className="mb-4 text-sm text-muted-foreground">Add each floor or section — “Ground floor”, “First floor”, “Terrace”, “Garden”. Each one gets its own floor plan. Then pick it and press Add tables.</p>
       <ul className="mb-4 space-y-2">
         {zones.map((z) => (
           <li key={z.id} className="flex items-center gap-2">
-            <input defaultValue={z.name} className={inputCls} aria-label={`Rename ${z.name}`} onBlur={(e) => e.target.value.trim() && e.target.value !== z.name && run(() => api(`/api/v1/zones/${z.id}`, { method: "PATCH", json: { name: e.target.value } }), "Zone renamed")} />
-            <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete ${z.name}`} onClick={() => confirm(`Delete zone “${z.name}”? Its tables stay, just without a zone.`) && run(() => api(`/api/v1/zones/${z.id}`, { method: "DELETE" }), "Zone deleted")}><Trash2 /></Button>
+            <input defaultValue={z.name} className={inputCls} aria-label={`Rename ${z.name}`} onBlur={(e) => e.target.value.trim() && e.target.value !== z.name && run(() => api(`/api/v1/zones/${z.id}`, { method: "PATCH", json: { name: e.target.value } }), "Renamed")} />
+            <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete ${z.name}`} onClick={() => confirm(`Delete “${z.name}”? Its tables move to the main floor.`) && run(() => api(`/api/v1/zones/${z.id}`, { method: "DELETE" }), "Deleted")}><Trash2 /></Button>
           </li>
         ))}
-        {zones.length === 0 && <li className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">No zones yet.</li>}
+        {zones.length === 0 && <li className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">Only one floor so far.</li>}
       </ul>
-      <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (name.trim() && (await run(() => api("/api/v1/zones", { json: { name } }), "Zone added"))) setName(""); }}>
-        <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="New zone, e.g. Garden" maxLength={40} />
+      <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (name.trim() && (await run(() => api("/api/v1/zones", { json: { name } }), "Added"))) setName(""); }}>
+        <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. First floor" maxLength={40} />
         <Button type="submit" disabled={!name.trim()}>Add</Button>
       </form>
     </Modal>

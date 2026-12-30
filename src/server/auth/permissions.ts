@@ -49,7 +49,7 @@ export const ROLE_PERMISSIONS: Record<Exclude<Role, "STAFF">, readonly Permissio
 export const STAFF_PRESETS: Record<Exclude<StaffPreset, "CUSTOM">, { label: string; home: string; permissions: Permission[] }> = {
   CASHIER: {
     label: "Cashier",
-    home: "/dashboard/orders",
+    home: "/dashboard",
     permissions: [
       "orders.view",
       "orders.manage",
@@ -70,7 +70,7 @@ export const STAFF_PRESETS: Record<Exclude<StaffPreset, "CUSTOM">, { label: stri
   KITCHEN: {
     label: "Kitchen",
     home: "/dashboard/kds",
-    permissions: ["kds.use", "orders.view", "menu.availability"],
+    permissions: ["kds.use", "menu.availability"],
   },
 };
 

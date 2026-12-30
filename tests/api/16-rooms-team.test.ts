@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { adminDb } from "@/server/db/client";
 import { Client } from "./client";
-import { adminClient, cleanup, createApprovedCafe, loginAll, PASSWORD, registerCafe } from "./fixtures";
+import { adminClient, cleanup, createApprovedCafe, loginAll, registerCafe } from "./fixtures";
 
 type Cafe = Awaited<ReturnType<typeof createApprovedCafe>>;
 let A: Cafe;
@@ -70,44 +70,35 @@ describe("room service", () => {
   });
 });
 
-describe("default team logins", () => {
-  it("gives a newly approved café an owner, a kitchen and a cashier", async () => {
+describe("team logins", () => {
+  it("creates none on approval; the owner adds as many as they need", async () => {
     const reg = await registerCafe();
     extra.push(reg.cafeId);
     expect((await admin.post(`/api/admin/cafes/${reg.cafeId}/approve`)).status).toBe(200);
-    const users = await adminDb.user.findMany({ where: { cafeId: reg.cafeId }, select: { role: true, preset: true, email: true } });
-    expect(users.map((u) => u.preset).sort()).toEqual(["CASHIER", "CUSTOM", "KITCHEN"]);
-    expect(users.filter((u) => u.role === "OWNER")).toHaveLength(1);
+    expect(await adminDb.user.findMany({ where: { cafeId: reg.cafeId }, select: { role: true } })).toEqual([{ role: "OWNER" }]);
 
-    // The owner sees the starter passwords, and the kitchen login works with its password.
     const o = new Client();
     expect(await o.login(reg.email, reg.password)).toBe(true);
-    const staffPage = await (await o.get("/dashboard/staff")).text();
-    expect(staffPage).toContain("starter logins");
-    const logins = (await (await admin.get(`/api/admin/cafes/${reg.cafeId}/default-team`)).json()).logins as { email: string; password: string; userId: string; label: string }[];
-    expect(logins.map((l) => l.label).sort()).toEqual(["Cashier", "Kitchen"]);
-    const k = new Client();
-    const kitchenLogin = logins.find((l) => l.label === "Kitchen")!;
-    expect(await k.login(kitchenLogin.email, kitchenLogin.password)).toBe(true);
-    expect((await k.get("/api/v1/orders")).status).toBe(200);
-    expect((await k.get("/api/v1/staff")).status).toBe(403);
+    // The trial plan used to stop at four.
+    for (let n = 1; n <= 6; n++) expect((await o.post("/api/v1/staff", { name: `Waiter ${n}`, email: `w${n}-${reg.cafeId}@test.local`, preset: "WAITER" })).status).toBe(201);
 
-    // The owner changes the kitchen credentials: the old ones stop working and the starter box forgets them.
-    const person = await adminDb.user.findFirstOrThrow({ where: { id: kitchenLogin.userId } });
-    const patch = await o.req(`/api/v1/staff/${person.id}`, { method: "PATCH", json: { email: `new-kitchen-${Date.now()}@test.local`, password: "BrandNew#2026" } });
-    expect(patch.status).toBe(200);
-    expect(await new Client().login(kitchenLogin.email, kitchenLogin.password)).toBe(false);
-    const after = (await (await admin.get(`/api/admin/cafes/${reg.cafeId}/default-team`)).json()).logins as { label: string }[];
-    expect(after.map((l) => l.label)).toEqual(["Cashier"]);
+    const address = `kitchen-${reg.cafeId}@test.local`;
+    expect((await o.post("/api/v1/staff", { name: "Kitchen", email: address, preset: "KITCHEN", password: "Chosen#2026" })).status).toBe(201);
+    expect(await new Client().login(address, "Chosen#2026")).toBe(true);
   });
 
-  it("lets the platform create the logins for a café that lacks them, without duplicating", async () => {
-    const r1 = await (await admin.post(`/api/admin/cafes/${A.cafe.id}/default-team`)).json();
-    expect(r1.created).toHaveLength(0); // the fixture café already has a kitchen and a cashier
-    await adminDb.user.deleteMany({ where: { cafeId: A.cafe.id, role: "STAFF" } });
-    const r2 = await (await admin.post(`/api/admin/cafes/${A.cafe.id}/default-team`)).json();
-    expect(r2.created).toHaveLength(2);
-    expect((await (await admin.post(`/api/admin/cafes/${A.cafe.id}/default-team`)).json()).created).toHaveLength(0);
-    void PASSWORD;
+  it("lets the platform admin create a café and its owner", async () => {
+    const email = `direct-${Date.now()}@test.local`;
+    const input = { name: "Direct Café", locality: "MCC B Block", ownerName: "Dee", email, tables: 2 };
+    const res = await admin.post("/api/admin/cafes", input);
+    expect(res.status).toBe(201);
+    const made = (await res.json()) as { id: string; tempPassword: string };
+    extra.push(made.id);
+    expect(await adminDb.cafe.findUniqueOrThrow({ where: { id: made.id } })).toMatchObject({ status: "APPROVED" });
+    expect(await adminDb.user.count({ where: { cafeId: made.id } })).toBe(1);
+    const o = new Client();
+    expect(await o.login(email, made.tempPassword)).toBe(true);
+    expect((await o.post("/api/admin/cafes", input)).status).toBe(403);
+    expect((await admin.post("/api/admin/cafes", input)).status).toBe(409);
   });
 });

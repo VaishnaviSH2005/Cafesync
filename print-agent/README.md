@@ -1,22 +1,23 @@
-# CafeOS print agent
+# CafeSync print agent
 
-A tiny program for the counter PC. It fetches bills and kitchen tickets from CafeOS and prints them
+A tiny program for the counter PC. It fetches bills and kitchen tickets from CafeSync and prints them
 on your thermal printer. It needs only [Node.js](https://nodejs.org) 18 or newer — nothing to `npm install`.
 
 ## Set up
 
-1. In CafeOS open **Settings → Printers**, add the printer and press **Pair agent**. Copy the token.
+1. In CafeSync open **Settings → Printers**, add the printer (choose USB, Bluetooth or Wi-Fi / LAN) and press **Pair agent**. Copy the `config.json` it shows.
 2. Copy `agent.mjs` and `config.example.json` to a folder on the counter PC, and rename the example to `config.json`.
-3. Set `server` to your CafeOS address, paste the token, and describe the printer:
+3. Set `server` to your CafeSync address, paste the token, and describe the printer:
 
 | Printer | Entry |
 | --- | --- |
 | Network (LAN/Wi-Fi) | `"type": "lan", "host": "192.168.1.50", "port": 9100` |
-| USB on Windows | Share the printer (Printer properties → Sharing), then `"type": "windows", "share": "\\localhost\SHARENAME"` |
+| USB on Windows | Share the printer (Printer properties → Sharing), then `"type": "windows", "share": "\\\\localhost\\SHARENAME"` |
+| Bluetooth | Pair the printer with the PC, find its **outgoing** COM port (Bluetooth settings → More Bluetooth options → COM Ports), then `"type": "bluetooth", "port": "COM5"` (Linux: `/dev/rfcomm0`) |
 | USB on Linux | `"type": "usb", "path": "/dev/usb/lp0"` |
 | Testing | `"type": "file", "path": "out.bin"` |
 
-4. Run `node agent.mjs`, then press **Test print** in CafeOS.
+4. Run `node agent.mjs`, then press **Test print** in CafeSync.
 
 ## Start with the PC
 

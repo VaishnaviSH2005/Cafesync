@@ -44,7 +44,7 @@ interface SeedCategory {
 
 async function seedPlans() {
   const plans = [
-    { code: "TRIAL", name: "Free trial", pricePaise: 0, intervalDays: 14, trialDays: 14, maxTables: 10, maxStaff: 3, maxMenuItems: 60, sortOrder: 0 },
+    { code: "TRIAL", name: "Free trial", pricePaise: 0, intervalDays: 14, trialDays: 14, maxTables: 10, maxStaff: 4, maxMenuItems: 60, sortOrder: 0 },
     { code: "BASIC", name: "Basic", pricePaise: rs(999), intervalDays: 30, trialDays: 0, maxTables: 15, maxStaff: 5, maxMenuItems: 150, sortOrder: 1 },
     { code: "PRO", name: "Pro", pricePaise: rs(2499), intervalDays: 30, trialDays: 0, maxTables: 100, maxStaff: 30, maxMenuItems: 1000, sortOrder: 2,
       features: { whatsapp: true, aiMenuImport: true, multiBranch: true, happyHour: true } },
@@ -60,7 +60,7 @@ async function seedSuperAdmin() {
     update: {},
     create: {
       email: ADMIN_EMAIL,
-      name: "CafeOS Admin",
+      name: "CafeSync Admin",
       phone: "+919000000000",
       passwordHash: await hashPassword(ADMIN_PASSWORD),
       role: "SUPER_ADMIN",

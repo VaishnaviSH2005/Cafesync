@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ───────────────────────── CafeOS design tokens ─────────────────────────
+/* ───────────────────────── CafeSync design tokens ─────────────────────────
    Palette: warm cream surfaces, cherry/burgundy brand, espresso ink.
    Semantic tokens (background, primary, …) follow the shadcn/ui naming so
    generated components pick the theme up automatically.
@@ -212,3 +212,29 @@
 @media print {
   @page { margin: 12mm; }
 }
+
+/* ── Touch screens ─────────────────────────────────────────────────────── */
+/* No double-tap delay or grey flash on anything tappable. */
+a, button, label, summary, input, select, textarea, [role="button"], [role="switch"], [role="radio"], [role="tab"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Scrolling inside a pop-up or side list does not drag the page behind it. */
+.overflow-y-auto { overscroll-behavior: contain; }
+.overflow-x-auto { overscroll-behavior-x: contain; }
+
+@media (pointer: coarse) {
+  /* 16px stops phones zooming in when a field is tapped. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], .text-xl), select, textarea { font-size: 16px; }
+  input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; }
+  input[type="range"] { height: 2.75rem; }
+  /* Small icon buttons get a finger-sized box. */
+  .tap { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; }
+  /* The switch keeps its look; the area that accepts a tap is bigger. */
+  [role="switch"]::after { content: ""; position: absolute; inset: -0.625rem -0.25rem; }
+  [role="radiogroup"] > [role="radio"] { min-height: 2.5rem; }
+  button:active:not(:disabled), a:active { opacity: 0.75; }
+}
+
+/* Printed pages (QR cards, bills) use white paper, not the screen colour. */
+@media print { html, body { background: #fff !important; } }

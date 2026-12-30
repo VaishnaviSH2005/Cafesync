@@ -28,5 +28,5 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
     (Object.keys(ACTION_PERMISSIONS) as OrderAction[]).map((a) => [a, ACTION_PERMISSIONS[a].some((perm) => p.permissions.has(perm as never))]),
   ) as Record<OrderAction, boolean>;
 
-  return <OrdersBoard scope={scope} allowed={allowed} canOrder={canOrder} {...JSON.parse(JSON.stringify(data))} />;
+  return <OrdersBoard scope={scope} allowed={allowed} canOrder={canOrder} canBill={p.permissions.has("billing.collect")} {...JSON.parse(JSON.stringify(data))} />;
 }

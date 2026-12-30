@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { cafeSettings } from "@/lib/cafe-settings";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { reservationSettings } from "@/lib/reservation-rules";
 import { db } from "@/server/db/client";
@@ -9,18 +10,20 @@ import type { photoInput, profilePatch } from "@/schemas/cafe-profile";
 export async function getProfile() {
   const c = await db.cafe.findFirstOrThrow();
   const settings = (c.settings ?? {}) as { orderingEnabled?: boolean; autoAcceptOrders?: boolean };
+  const { about, notice, pausedMessage } = cafeSettings(c.settings);
   return {
     slug: c.slug, name: c.name, tagline: c.tagline, cuisines: c.cuisines, logo: publicUrl(c.logoUrl), cover: publicUrl(c.coverUrl),
     city: c.city, pincode: c.pincode, locality: c.locality, landmark: c.landmark, addressLine: c.addressLine, latitude: c.latitude, longitude: c.longitude,
     phones: c.phones, email: c.email, social: c.social, openingHours: c.openingHours, services: c.services, gstInclusive: c.gstInclusive,
     serviceChargePct: c.serviceChargeBps / 100, fssai: c.fssai, gstin: c.gstin, pan: c.pan, status: c.status,
-    reservations: reservationSettings(c.settings), orderingEnabled: settings.orderingEnabled ?? true, autoAcceptOrders: settings.autoAcceptOrders ?? true,
+    about, notice, pausedMessage, reservations: reservationSettings(c.settings), orderingEnabled: settings.orderingEnabled ?? true, autoAcceptOrders: settings.autoAcceptOrders ?? true,
   };
 }
 
 export async function updateProfile(patch: z.output<typeof profilePatch>) {
   const c = await db.cafe.findFirstOrThrow({ select: { id: true, settings: true, social: true } });
-  const { logoKey, coverKey, serviceChargePct, reservations, orderingEnabled, autoAcceptOrders, social, phones, ...rest } = patch;
+  const { logoKey, coverKey, serviceChargePct, reservations, orderingEnabled, autoAcceptOrders, social, phones, about, notice, pausedMessage, ...rest } = patch;
+  const texts = Object.fromEntries(Object.entries({ about, notice, pausedMessage }).filter(([, v]) => v !== undefined));
 
   let phonesNorm: string[] | undefined;
   if (phones) {
@@ -32,6 +35,8 @@ export async function updateProfile(patch: z.output<typeof profilePatch>) {
   if (orderingEnabled !== undefined) settings.orderingEnabled = orderingEnabled;
   if (autoAcceptOrders !== undefined) settings.autoAcceptOrders = autoAcceptOrders;
 
+  Object.assign(settings, texts);
+
   await db.cafe.updateMany({
     data: {
       ...rest,
@@ -40,7 +45,7 @@ export async function updateProfile(patch: z.output<typeof profilePatch>) {
       ...(serviceChargePct !== undefined ? { serviceChargeBps: Math.round(serviceChargePct * 100) } : {}),
       ...(phonesNorm ? { phones: phonesNorm } : {}),
       ...(social ? { social: { ...((c.social ?? {}) as object), ...social } } : {}),
-      ...(reservations || orderingEnabled !== undefined || autoAcceptOrders !== undefined ? { settings: settings as object } : {}),
+      ...(reservations || orderingEnabled !== undefined || autoAcceptOrders !== undefined || Object.keys(texts).length ? { settings: settings as object } : {}),
     },
   });
   return getProfile();

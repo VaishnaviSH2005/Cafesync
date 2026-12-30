@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { GuestShell } from "@/components/guest";
+import { OfferStrip } from "@/components/offer-strip";
 import { brandColor } from "@/lib/color";
 import { scanTable } from "@/server/platform/ordering";
 import { TableHeader } from "./table-header";
@@ -27,10 +28,12 @@ export default async function TableLanding({ params }: PageProps<"/t/[token]">) 
   if (!data) notFound();
 
   return (
-    <GuestShell accent={data.cafe.accent} className="min-h-screen pb-12">
+    <GuestShell accent={data.cafe.accent} className="min-h-screen pb-20">
       <TableHeader cafe={data.cafe} table={data.table} />
-      <main className="mx-auto max-w-3xl px-5 py-8">
-        <TableOrdering token={token} menu={data.menu} ordering={data.ordering} pairings={data.pairings} />
+      <OfferStrip offers={data.offers} />
+      <main className="mx-auto max-w-3xl px-4 py-5">
+        {data.cafe.notice && <p role="note" className="mb-4 rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm font-semibold text-ink-800">{data.cafe.notice}</p>}
+        <TableOrdering token={token} menu={data.menu} ordering={data.ordering} pairings={data.pairings} offers={data.offers} googleReview={data.cafe.googleReview} />
       </main>
     </GuestShell>
   );

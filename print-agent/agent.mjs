@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CafeOS print agent. Runs on the counter PC, asks the CafeOS server for print jobs and sends the
+// CafeSync print agent. Runs on the counter PC, asks the CafeSync server for print jobs and sends the
 // raw ESC/POS bytes to the printer. No dependencies: just Node.js 18+.
 //
 //   node agent.mjs [path/to/config.json]
@@ -33,7 +33,15 @@ async function toWindowsShare({ share }, data) {
   }
 }
 
+/** Bluetooth printers paired with the PC show up as a serial port: COM5 on Windows, /dev/rfcomm0 on Linux. */
+async function toBluetooth({ port }, data) {
+  if (process.platform !== "win32") return writeFile(port, data);
+  if (!/^COM\d{1,3}$/i.test(port)) throw new Error(`"${port}" is not a COM port`);
+  return toWindowsShare({ share: `\\\\.\\${port}` }, data);
+}
+
 export async function send(target, data) {
+  if (target.type === "bluetooth") return toBluetooth(target, data);
   if (target.type === "lan") return toLan(target, data);
   if (target.type === "windows") return toWindowsShare(target, data);
   // "usb" on Linux is a device file such as /dev/usb/lp0; "file" is handy for testing.
@@ -69,7 +77,7 @@ async function main() {
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const server = String(config.server).replace(/\/$/, "");
   const every = Math.max(1000, config.intervalMs ?? 3000);
-  console.log(`CafeOS print agent → ${server}, ${config.printers.length} printer(s)`);
+  console.log(`CafeSync print agent → ${server}, ${config.printers.length} printer(s)`);
 
   const complained = new Map();
   for (;;) {

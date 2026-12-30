@@ -39,7 +39,7 @@ export function Plans({ plans, invoices }: { plans: Plan[]; invoices: Invoices }
                 <Button variant="ghost" size="sm" aria-label={`Edit ${p.name}`} onClick={() => setEditing(p)}><Pencil /></Button>
               </div>
               <p className="mt-2 text-3xl font-bold">{p.pricePaise ? formatINR(p.pricePaise) : "Free"}<span className="text-sm font-normal text-muted-foreground"> / {p.intervalDays} days</span></p>
-              <p className="mt-2 text-sm">{p.maxTables} tables · {p.maxStaff} staff · {p.maxMenuItems} menu items</p>
+              <p className="mt-2 text-sm">{p.maxTables} tables · {p.maxMenuItems} menu items</p>
               <p className="mt-1 text-sm text-muted-foreground">{p.subscribers} café{p.subscribers === 1 ? "" : "s"} on this plan</p>
               <p className="mt-1 text-sm text-muted-foreground">UPI payments: not included</p>
             </div>
@@ -95,7 +95,7 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
     try {
       await api(plan ? `/api/admin/plans/${plan.id}` : "/api/admin/plans", {
         method: plan ? "PUT" : "POST",
-        json: { code: f.code.toUpperCase(), name: f.name, pricePaise: Math.round(n("price") * 100), intervalDays: n("intervalDays"), trialDays: n("trialDays"), maxTables: n("maxTables"), maxStaff: n("maxStaff"), maxMenuItems: n("maxMenuItems"), isActive: active, sortOrder: n("sortOrder") },
+        json: { code: f.code.toUpperCase(), name: f.name, pricePaise: Math.round(n("price") * 100), intervalDays: n("intervalDays"), trialDays: n("trialDays"), maxTables: n("maxTables"), maxMenuItems: n("maxMenuItems"), isActive: active, sortOrder: n("sortOrder") },
       });
       onSaved();
     } catch (err) { toast("err", (err as Error).message); }
@@ -109,7 +109,6 @@ function PlanForm({ plan, onClose, onSaved }: { plan: Plan | null; onClose: () =
           <Field label="Price (₹)"><input name="price" type="number" min={0} step="0.01" required defaultValue={(plan?.pricePaise ?? 0) / 100} className={inputCls} /></Field>
           {num("intervalDays", "Billing period (days)", plan?.intervalDays ?? 30, 1)}
           {num("maxTables", "Max tables", plan?.maxTables ?? 10, 1)}
-          {num("maxStaff", "Max staff", plan?.maxStaff ?? 5)}
           {num("maxMenuItems", "Max menu items", plan?.maxMenuItems ?? 100, 1)}
           {num("trialDays", "Trial days", plan?.trialDays ?? 0)}
           {num("sortOrder", "Display order", plan?.sortOrder ?? 0)}

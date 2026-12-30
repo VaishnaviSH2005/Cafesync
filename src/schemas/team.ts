@@ -11,6 +11,8 @@ export const staffInput = z.object({
   role: z.enum(["MANAGER", "STAFF"]).default("STAFF"),
   preset: z.enum(["CASHIER", "WAITER", "KITCHEN", "CUSTOM"]).default("WAITER"),
   permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length).default([]),
+  /** Left out: a temporary password is made up. */
+  password: z.string().min(8, "Use at least 8 characters").max(200).optional(),
 });
 export type StaffInput = z.output<typeof staffInput>;
 
@@ -25,6 +27,15 @@ export const staffPatch = z.object({
   isActive: z.boolean().optional(),
 });
 export type StaffPatch = z.output<typeof staffPatch>;
+
+export const newCafeInput = z.object({
+  name: text(80).min(2, "Enter the café's name"),
+  locality: text(80).min(2, "Enter the area"),
+  ownerName: text(60).min(2, "Enter the owner's name"),
+  email: z.email("Enter a valid email").trim().toLowerCase().max(120),
+  phone: optionalPhone.transform((v) => v ?? null),
+  tables: z.coerce.number().int().min(0).max(100).default(0),
+});
 
 export const passwordChange = z.object({ current: z.string().min(1).max(200), next: z.string().min(8, "Use at least 8 characters").max(200) });
 
@@ -45,7 +56,7 @@ export const planInput = z.object({
   intervalDays: z.number().int().min(1).max(730),
   trialDays: z.number().int().min(0).max(365).default(0),
   maxTables: z.number().int().min(1).max(1000),
-  maxStaff: z.number().int().min(0).max(500),
+  maxStaff: z.number().int().min(0).max(500).default(0), // no longer enforced
   maxMenuItems: z.number().int().min(1).max(10_000),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(100).default(0),
@@ -61,7 +72,10 @@ export const subscriptionInput = z.object({
 
 export const invoiceAction = z.object({ action: z.enum(["paid", "void"]) });
 /** `upiPayments` is the paid UPI add-on; `invoice` (only when switching it on) also raises the add-on's invoice. */
-export const flagsInput = z.object({ onlinePayments: z.boolean(), reservations: z.boolean(), ordering: z.boolean(), upiPayments: z.boolean(), guestPhone: z.boolean(), rooms: z.boolean(), takeaway: z.boolean(), reports: z.boolean(), customers: z.boolean(), invoice: z.boolean() }).partial();
+export const flagsInput = z.object({ onlinePayments: z.boolean(), reservations: z.boolean(), ordering: z.boolean(), upiPayments: z.boolean(), guestPhone: z.boolean(), rooms: z.boolean(), takeaway: z.boolean(), whatsappReview: z.boolean(), payFirst: z.boolean(), reports: z.boolean(), customers: z.boolean(), invoice: z.boolean(), googleReview: z.boolean(),
+  /** The café's Google Maps review link; "" removes it. */
+  googleReviewUrl: z.string().trim().max(300).regex(/^$|^https:\/\/((www\.|search\.|maps\.)?google\.[a-z.]+|g\.page|g\.co|maps\.app\.goo\.gl)\/\S+$/, "Paste the review link from Google Maps"),
+}).partial();
 export const announcementInput = z.object({
   title: text(100).min(3),
   body: text(1000).min(3),
@@ -74,5 +88,7 @@ export const platformSettingsInput = z.object({
   supportPhone: text(20),
   gstin: text(15),
   invoiceTaxBps: z.number().int().min(0).max(2800),
+  signupsOpen: z.boolean().default(true),
+  signupsClosedMessage: text(200).default(""),
 });
 export type PlatformSettings = z.output<typeof platformSettingsInput>;

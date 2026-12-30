@@ -6,11 +6,21 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 export const settingsPatch = z.object({
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #9B1B30").optional(),
   gstInclusive: z.boolean().optional(),
+  gstPercent: z.number().min(0).max(28, "GST can't be more than 28%").multipleOf(0.01).nullable().optional(),
   serviceChargePct: z.number().min(0).max(30).optional(),
   requirePhone: z.boolean().optional(),
+  whatsappReview: z.boolean().optional(),
+  payFirstTakeaway: z.boolean().optional(),
+  reviewUrl: z.string().trim().max(300).refine((v) => v === "" || /^https:\/\/[^\s]+\.[^\s]+$/.test(v), "Paste a link that starts with https://").optional(),
   hoursOnly: z.boolean().optional(),
   minOrderPaise: z.number().int().min(0).max(1_000_000).optional(),
   geofence: z.object({ enabled: z.boolean(), radiusM: z.number().int().min(50).max(5000) }).optional(),
+  billDesign: z.object({
+    title: z.string().trim().max(40), headerNote: z.string().trim().max(80),
+    showLogo: z.boolean(), showAddress: z.boolean(), showPhone: z.boolean(), showGstin: z.boolean(), showFssai: z.boolean(),
+    showCustomer: z.boolean(), showDate: z.boolean(), showItemDetails: z.boolean(), showRate: z.boolean(),
+    align: z.enum(["center", "left"]), font: z.enum(["sans", "serif", "mono"]), textSize: z.enum(["small", "normal", "large"]), paper: z.enum(["80", "58", "a4"]),
+  }).optional(),
   billing: z
     .object({
       upiId: z.string().trim().max(80).refine((v) => v === "" || UPI_ID_RE.test(v), "A UPI ID looks like name@bank"),

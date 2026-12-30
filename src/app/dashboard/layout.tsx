@@ -6,7 +6,7 @@ import type { NavItem } from "@/components/dashboard/nav";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/server/auth";
-import { requirePage } from "@/server/auth/page-guard";
+import { homeFor, requirePage } from "@/server/auth/page-guard";
 import { moduleOn } from "@/lib/modules";
 import { db } from "@/server/db/client";
 import { runWithTenant } from "@/server/db/context";
@@ -27,20 +27,21 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
 
   const has = (...p: Parameters<typeof principal.permissions.has>[0][]) => p.some((x) => principal.permissions.has(x));
   const items: NavItem[] = [
-    { href: "/dashboard", label: "Overview", icon: "overview" as const },
-    has("menu.manage", "menu.availability") && { href: "/dashboard/menu", label: "Menu", icon: "menu" as const },
-    has("tables.manage") && { href: "/dashboard/tables", label: "Tables & QR", icon: "tables" as const },
-    has("tables.manage") && moduleOn(info?.cafe?.featureFlags, "rooms") && { href: "/dashboard/rooms", label: "Rooms", icon: "rooms" as const },
-    has("reservations.manage") && { href: "/dashboard/reservations", label: "Reservations", icon: "reservations" as const, badge: info?.pending || undefined },
-    has("cafe.settings.manage") && { href: "/dashboard/profile", label: "Café profile", icon: "profile" as const },
-    has("orders.view", "orders.manage") && { href: "/dashboard/orders", label: "Orders", icon: "orders" as const, badge: info?.waiting || undefined },
-    has("kds.use") && { href: "/dashboard/kds", label: "Kitchen", icon: "kitchen" as const },
-    has("billing.collect") && { href: "/dashboard/billing", label: "Billing", icon: "billing" as const },
-    has("reports.view") && { href: "/dashboard/reports", label: "Reports", icon: "reports" as const },
-    has("customers.view", "feedback.reply") && { href: "/dashboard/guests", label: "Guests", icon: "guests" as const },
-    has("staff.manage") && { href: "/dashboard/staff", label: "Staff", icon: "staff" as const },
-    has("cafe.settings.manage") && { href: "/dashboard/settings", label: "Settings", icon: "settings" as const },
-    { href: "/dashboard/account", label: "Account & help", icon: "account" as const },
+    homeFor(principal) === "/dashboard" && { href: "/dashboard", label: has("staff.manage") ? "Overview" : "My shift", icon: "overview" as const },
+    has("orders.view", "orders.manage") && { group: "Operations", href: "/dashboard/orders", label: "Orders", icon: "orders" as const, badge: info?.waiting || undefined },
+    has("kds.use") && { group: "Operations", href: "/dashboard/kds", label: "Kitchen", icon: "kitchen" as const },
+    has("billing.collect") && { group: "Operations", href: "/dashboard/billing", label: "Billing", icon: "billing" as const },
+    has("reservations.manage") && { group: "Operations", href: "/dashboard/reservations", label: "Reservations", icon: "reservations" as const, badge: info?.pending || undefined },
+    has("menu.manage", "menu.availability") && { group: "Manage", href: "/dashboard/menu", label: "Menu", icon: "menu" as const },
+    has("tables.manage") && { group: "Manage", href: "/dashboard/tables", label: "Tables & QR", icon: "tables" as const },
+    has("tables.manage") && moduleOn(info?.cafe?.featureFlags, "rooms") && { group: "Manage", href: "/dashboard/rooms", label: "Rooms", icon: "rooms" as const },
+    has("customers.view") && { group: "Manage", href: "/dashboard/customers", label: "Customers", icon: "customers" as const },
+    has("customers.view", "feedback.reply") && { group: "Manage", href: "/dashboard/guests", label: "Reviews", icon: "guests" as const },
+    has("cafe.settings.manage") && { group: "Manage", href: "/dashboard/offers", label: "Offers", icon: "offers" as const },
+    has("reports.view") && { group: "Manage", href: "/dashboard/reports", label: "Reports", icon: "reports" as const },
+    has("staff.manage") && { group: "Manage", href: "/dashboard/staff", label: "Staff", icon: "staff" as const },
+    has("cafe.settings.manage") && { group: "Manage", href: "/dashboard/settings", label: "Settings", icon: "settings" as const },
+    { group: "Manage", href: "/dashboard/account", label: "Account & help", icon: "account" as const },
   ].filter(Boolean) as NavItem[];
 
   return (

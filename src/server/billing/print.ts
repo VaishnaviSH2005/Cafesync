@@ -47,7 +47,8 @@ export async function tryPrint(job: () => Promise<unknown>) {
 }
 
 // ── Printer setup ──
-const view = (p: { id: string; name: string; kind: PrinterKind; connection: string; purpose: string; isDefault: boolean; agentTokenHash: string | null; lastSeenAt: Date | null }) => ({
+const view = (p: { id: string; name: string; kind: PrinterKind; connection: string; purpose: string; isDefault: boolean; agentTokenHash: string | null; lastSeenAt: Date | null; target: unknown }) => ({
+  target: p.target as Record<string, unknown>,
   id: p.id, name: p.name, kind: p.kind, connection: p.connection, purpose: p.purpose, isDefault: p.isDefault,
   paired: !!p.agentTokenHash, lastSeenAt: p.lastSeenAt?.toISOString() ?? null,
 });

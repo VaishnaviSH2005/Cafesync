@@ -39,7 +39,7 @@ export default async function Home() {
           Run your café like the <em className="text-primary not-italic">best one in town.</em>
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-          CafeOS gives you QR table ordering, a live kitchen display, GST billing and reports — all in one warm, simple
+          CafeSync gives you QR table ordering, a live kitchen display, GST billing and reports — all in one warm, simple
           dashboard.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">

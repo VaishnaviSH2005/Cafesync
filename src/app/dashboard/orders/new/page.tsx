@@ -13,12 +13,12 @@ export default async function NewOrderPage() {
   const p = await requirePage({ permission: "orders.manage" });
   const data = await runWithTenant({ cafeId: p.cafeId!, actorType: "user", actorId: p.userId }, async () => {
     const rooms = await roomsAllowed();
-    const { tables } = await listTables({ withTokens: true });
+    const { tables, zones } = await listTables({ withTokens: true });
     return {
       // Real tables, the guests' takeaway tokens and (if allowed) rooms. Counter slots are hidden: "no table" picks them.
       tables: tables
         .filter((t) => t.isActive && (t.kind === "DINE_IN" || (t.kind === "TAKEAWAY" && t.number <= 2000) || (t.kind === "ROOM" && rooms)))
-        .map((t) => ({ id: t.id, number: t.number, label: t.label, kind: t.kind })),
+        .map((t) => ({ id: t.id, number: t.number, label: t.label, kind: t.kind, floor: zones.find((z) => z.id === t.zoneId)?.name ?? null })),
       menu: await staffMenu(),
     };
   });

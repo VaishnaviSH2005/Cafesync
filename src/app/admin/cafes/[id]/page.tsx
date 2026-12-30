@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { EditCafe } from "@/components/admin/edit-cafe";
 import { CafePlanPanel } from "@/components/admin/cafe-plan-panel";
-import { DefaultTeam } from "@/components/admin/default-team";
 import { ReasonDialog } from "@/components/admin/reason-dialog";
 import { ResetPassword } from "@/components/admin/reset-password";
 import { StatusBadge } from "@/components/status-badge";
@@ -111,6 +111,11 @@ export default async function CafeDetail({ params }: PageProps<"/admin/cafes/[id
             <form action={reactivateCafe}><input type="hidden" name="cafeId" value={cafe.id} /><Button type="submit"><Play /> Reactivate</Button></form>
           )}
           <span className="mx-1 hidden w-px bg-border sm:block" />
+          <EditCafe cafeId={cafe.id} value={{
+            name: cafe.name, tagline: cafe.tagline ?? "", addressLine: cafe.addressLine ?? "", locality: cafe.locality ?? "", landmark: cafe.landmark ?? "", city: cafe.city, pincode: cafe.pincode ?? "",
+            cafePhone: cafe.phones[0]?.replace("+91", "") ?? "", cafeEmail: cafe.email ?? "", fssai: cafe.fssai ?? "", gstin: cafe.gstin ?? "", pan: cafe.pan ?? "",
+            ownerName: owner?.name ?? "", ownerEmail: owner?.email ?? "", ownerPhone: owner?.phone?.replace("+91", "") ?? "",
+          }} />
           {owner && <ResetPassword cafeId={cafe.id} ownerEmail={owner.email} />}
           <form action={impersonateAction}><input type="hidden" name="cafeId" value={cafe.id} />
             <Button type="submit" variant="outline"><Eye /> View as owner</Button></form>
@@ -261,7 +266,7 @@ export default async function CafeDetail({ params }: PageProps<"/admin/cafes/[id
           <Link href={`/admin/cafes/${cafe.id}/features`} className="inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90">Manage features</Link>
         </section>
       )}
-      {cafe.status === "APPROVED" && <DefaultTeam cafeId={cafe.id} />}
+      
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Section title="Activity">

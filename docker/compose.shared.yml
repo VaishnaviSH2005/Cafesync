@@ -1,9 +1,9 @@
-# CafeOS on a server that ALREADY runs one PostgreSQL shared by several projects.
+# CafeSync on a server that ALREADY runs one PostgreSQL shared by several projects.
 # This file starts only the app (and its migration step). The database lives outside it.
 #
-#   1. Once, create CafeOS's own database + roles inside the shared Postgres:
+#   1. Once, create CafeSync's own database + roles inside the shared Postgres:
 #        sh docker/shared-db-setup.sh
-#   2. Fill docker/.env  (copy docker/env.example; set DB_HOST, DB_PORT, the two CafeOS passwords, HTTP_PORT).
+#   2. Fill docker/.env  (copy docker/env.example; set DB_HOST, DB_PORT, the two CafeSync passwords, HTTP_PORT).
 #   3. docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build
 #
 # Each project on the server gets its own database, its own database users and its own port,

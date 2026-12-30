@@ -12,8 +12,8 @@ import { inputCls, PageHeader, Select, ToastProvider, useToast } from "@/compone
 import { api } from "@/lib/api-client";
 import { formatINR } from "@/lib/money";
 
-interface Slot { id: string; number: number; label: string | null; kind: "DINE_IN" | "TAKEAWAY" | "ROOM" }
-const slotName = (t: Slot) => t.label?.trim() || `Table ${t.number}`;
+interface Slot { id: string; number: number; label: string | null; kind: "DINE_IN" | "TAKEAWAY" | "ROOM"; floor?: string | null }
+const slotName = (t: Slot) => `${t.label?.trim() || `Table ${t.number}`}${t.floor ? ` · ${t.floor}` : ""}`;
 
 export function NewOrder(props: { tables: Slot[]; menu: PublicMenuCategory[] }) {
   return <ToastProvider><Inner {...props} /></ToastProvider>;
@@ -70,7 +70,7 @@ function Inner({ tables, menu }: { tables: Slot[]; menu: PublicMenuCategory[] })
             {cart.map((l) => (
               <li key={l.key} className="flex items-start justify-between gap-2 rounded-lg border bg-cream-50 px-3 py-2">
                 <span className="min-w-0"><b>{l.qty}×</b> {l.name}{l.variantName ? ` (${l.variantName})` : ""}{l.modifierNames.length ? <span className="block text-xs text-muted-foreground">{l.modifierNames.join(", ")}</span> : null}{l.note && <span className="block text-xs italic">“{l.note}”</span>}</span>
-                <button aria-label={`Remove ${l.name}`} className="text-ink-400 hover:text-destructive" onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
+                <button aria-label={`Remove ${l.name}`} className="tap text-ink-400 hover:text-destructive" onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))}><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>

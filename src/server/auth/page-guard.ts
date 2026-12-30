@@ -7,8 +7,11 @@ import type { Principal } from "./principal";
 /** Where a freshly signed-in principal should land. */
 export function homeFor(p: Principal): string {
   if (p.role === "SUPER_ADMIN" && !p.impersonation) return "/admin";
-  const kitchenOnly = p.permissions.has("kds.use") && !p.permissions.has("orders.manage");
-  return kitchenOnly ? "/dashboard/kds" : "/dashboard";
+  // Each role lands on its own work screen. Owners and managers get the overview; cashiers get their shift.
+  if (p.permissions.has("staff.manage") || p.permissions.has("billing.collect")) return "/dashboard";
+  if (p.permissions.has("kds.use") && !p.permissions.has("orders.manage")) return "/dashboard/kds";
+  if (p.permissions.has("orders.view") || p.permissions.has("orders.manage")) return "/dashboard/orders";
+  return "/dashboard";
 }
 
 /**

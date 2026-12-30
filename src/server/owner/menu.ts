@@ -136,8 +136,9 @@ export async function replaceGroup(id: string, input: GroupIn) {
   return tenantTx(async (tx) => {
     await tx.modifierGroup.update({ where: { id }, data: g });
     // Options referenced by past orders are only ever hidden, never deleted (OrderItemModifier keeps its own snapshot, but stay safe).
+    const dishes = new Map((await tx.modifier.findMany({ where: { groupId: id } })).map((m) => [m.name, m.dishId]));
     await tx.modifier.deleteMany({ where: { groupId: id } });
-    await tx.modifier.createMany({ data: modifiers.map((m, i) => ({ ...m, groupId: id, sortOrder: i })) });
+    await tx.modifier.createMany({ data: modifiers.map((m, i) => ({ ...m, dishId: m.dishId ?? dishes.get(m.name), groupId: id, sortOrder: i })) });
     return tx.modifierGroup.findFirstOrThrow({ where: { id }, include: { modifiers: { orderBy: { sortOrder: "asc" } } } });
   });
 }

@@ -22,7 +22,7 @@ export async function buildReceipt(billId: string): Promise<Receipt> {
   const [cafe, rows] = await Promise.all([
     db.cafe.findFirstOrThrow(),
     db.orderItem.findMany({
-      where: { status: { not: "CANCELLED" }, order: { sessionId: bill.sessionId, status: { notIn: ["CANCELLED", "PENDING_CONFIRMATION"] } } },
+      where: { status: { not: "CANCELLED" }, order: { sessionId: bill.sessionId, status: { not: "CANCELLED" } } },
       orderBy: { createdAt: "asc" },
       include: { modifiers: { select: { nameSnapshot: true } } },
     }),
@@ -70,5 +70,6 @@ export async function buildReceipt(billId: string): Promise<Receipt> {
     payments: bill.payments.map((p) => ({ mode: p.mode, amountPaise: p.amountPaise })),
     upi: bill.status === "OPEN" && due > 0 && upiDetails(settings.billing, cafe.featureFlags).upiId ? upiLink({ vpa: settings.billing.upiId, payee: cafe.name, amountPaise: due, note: `Bill ${bill.billNo}` }) : null,
     footer: settings.billing.footerNote,
+    design: settings.billDesign,
   };
 }

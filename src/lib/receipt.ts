@@ -2,6 +2,8 @@
  * The receipt as plain data, plus its ESC/POS rendering for 80mm / 58mm thermal printers.
  * Thermal printers only speak ASCII reliably, so ₹ prints as "Rs." and other scripts are dropped.
  */
+import { BILL_WATERMARK, DEFAULT_BILL, type BillDesign } from "./bill-design";
+
 export interface ReceiptItem { name: string; detail: string | null; qty: number; unitPaise: number; totalPaise: number }
 
 export interface Receipt {
@@ -25,6 +27,7 @@ export interface Receipt {
   payments: { mode: string; amountPaise: number }[];
   upi: string | null;
   footer: string;
+  design?: BillDesign;
 }
 
 export interface KitchenTicket {
@@ -96,19 +99,22 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: 
 export function receiptEscpos(r: Receipt, width: PaperWidth): Buffer {
   const w = columnsFor(width);
   const p = new Escpos();
-  p.align("center").bold(true).lines(wrap(r.cafe.name, w)).bold(false);
-  if (r.cafe.address) p.lines(wrap(r.cafe.address, w));
-  if (r.cafe.phone) p.line(ascii(`Ph: ${r.cafe.phone}`));
-  if (r.cafe.gstin) p.line(`GSTIN: ${r.cafe.gstin}`);
-  if (r.cafe.fssai) p.line(`FSSAI: ${r.cafe.fssai}`);
+  const d = r.design ?? DEFAULT_BILL;
+  p.align(d.align).bold(true).lines(wrap(r.cafe.name, w)).bold(false);
+  if (ascii(d.headerNote)) p.lines(wrap(d.headerNote, w));
+  if (d.showAddress && r.cafe.address) p.lines(wrap(r.cafe.address, w));
+  if (d.showPhone && r.cafe.phone) p.line(ascii(`Ph: ${r.cafe.phone}`));
+  if (d.showGstin && r.cafe.gstin) p.line(`GSTIN: ${r.cafe.gstin}`);
+  if (d.showFssai && r.cafe.fssai) p.line(`FSSAI: ${r.cafe.fssai}`);
+  if (ascii(d.title)) p.bold(true).lines(wrap(d.title.toUpperCase(), w)).bold(false);
   p.align("left").rule(w);
-  p.lines(columns(`Bill ${r.billNo}`, when(r.dateIso), w));
-  p.lines(wrap(`${r.table}${r.customerName ? ` | ${r.customerName}` : ""}`, w));
+  p.lines(columns(`Bill ${r.billNo}`, d.showDate ? when(r.dateIso) : "", w));
+  p.lines(wrap(`${r.table}${d.showCustomer && r.customerName ? ` | ${r.customerName}` : ""}`, w));
   if (r.status === "VOID") p.align("center").bold(true).line("*** VOID ***").bold(false).align("left");
   p.rule(w);
   for (const i of r.items) {
-    p.lines(columns(`${i.qty} x ${i.name}`, money(i.totalPaise), w));
-    if (i.detail) p.lines(wrap(i.detail, w - 4).map((l) => `    ${l}`));
+    p.lines(columns(`${i.qty} x ${i.name}${d.showRate ? ` @ ${money(i.unitPaise)}` : ""}`, money(i.totalPaise), w));
+    if (d.showItemDetails && i.detail) p.lines(wrap(i.detail, w - 4).map((l) => `    ${l}`));
   }
   p.rule(w);
   p.lines(columns("Subtotal", money(r.subtotalPaise), w));
@@ -127,6 +133,7 @@ export function receiptEscpos(r: Receipt, width: PaperWidth): Buffer {
   p.rule(w).align("center");
   if (r.upi) { p.line("Scan to pay by UPI").qr(r.upi, width === 58 ? 5 : 6).line(); }
   p.lines(wrap(r.footer, w));
+  p.line().bold(true).line(`~ ${BILL_WATERMARK} ~`).bold(false);
   return p.done();
 }
 

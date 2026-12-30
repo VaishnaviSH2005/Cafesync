@@ -26,7 +26,7 @@ export const BASIC_FEATURES = [
   { label: "Ordering from the table", hint: "Guests scan, order and see their bill; staff can also take orders." },
   { label: "Kitchen screen", hint: "Live order tickets for the kitchen." },
   { label: "Billing and cash payments", hint: "Raise bills, take cash and card, print receipts." },
-  { label: "Staff logins", hint: "Owner, kitchen and cashier logins from day one." },
+  { label: "Staff logins", hint: "The owner creates as many manager, cashier, waiter, kitchen and staff logins as needed." },
   { label: "Café public page", hint: "The café's own page with menu and photos." },
 ] as const;
 
@@ -36,6 +36,9 @@ export const CAFE_MODULES: readonly CafeModule[] = [
   { key: "onlinePayments", label: "Online payments (Razorpay)", hint: "Guests pay the bill from their phone with the café's own Razorpay account.", defaultOn: true },
   { key: "upiPayments", label: "UPI payments", hint: "Paid add-on, ₹499 / 30 days. Guests pay straight to the café's UPI ID or scanner.", defaultOn: false },
   { key: "guestPhone", label: "Ask guests for a mobile number", hint: "The café can make guests enter their number after scanning.", defaultOn: true },
+  { key: "whatsappReview", label: "WhatsApp review requests", hint: "After a bill is paid, the guest gets a review link on WhatsApp. When the owner switches it on, a mobile number becomes compulsory.", defaultOn: false },
+  { key: "googleReview", label: "Google Maps reviews", hint: "Guests get a button to review the café on Google Maps, using the link you set here.", defaultOn: false },
+  { key: "payFirst", label: "Pay first for takeaway", hint: "The owner can require takeaway guests to pay before the order reaches the kitchen.", defaultOn: true },
   { key: "takeaway", label: "Takeaway tokens (no table)", hint: "One counter QR; every guest who scans gets a numbered token and must give a mobile number. Off: the takeaway QR and the Takeaway card are hidden.", defaultOn: true },
   { key: "rooms", label: "Room service (rooms)", hint: "The café can add rooms, each with its own QR, and guests in a room order from their phone. Off: the Rooms screen is hidden.", defaultOn: false },
   { key: "reports", label: "Reports & analytics", hint: "Sales reports, today's numbers and CSV downloads.", defaultOn: true, removes: ["reports.view", "reports.own_shift"] },

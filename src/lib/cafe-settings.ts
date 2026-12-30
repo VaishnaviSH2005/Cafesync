@@ -1,15 +1,29 @@
 /** Typed view of the free-form `Cafe.settings` JSON, with safe defaults for anything missing. */
+import { billDesign, type BillDesign } from "@/lib/bill-design";
 import { istParts } from "@/lib/reservation-rules";
 
 export interface HappyHour { enabled: boolean; days: number[]; from: string; to: string; percentOff: number; categoryIds: string[] }
 
 export interface CafeSettings {
+  billDesign: BillDesign;
+  /** Owner's words for guests: a longer description, a short highlighted notice, and why ordering is off. */
+  about: string;
+  notice: string;
+  pausedMessage: string;
   orderingEnabled: boolean;
   autoAcceptOrders: boolean;
   requirePhone: boolean;
+  /** Takeaway guests pay before the kitchen starts. */
+  payFirstTakeaway: boolean;
+  /** Send guests a review link on WhatsApp (needs the platform's feature too). */
+  whatsappReview: boolean;
+  /** The café's Google review link; empty uses our own rating page. */
+  reviewUrl: string;
   /** Refuse table orders outside opening hours. */
   hoursOnly: boolean;
   minOrderPaise: number;
+  /** One GST rate for every dish, set by the owner. null = each dish keeps its own rate. */
+  gstPercent: number | null;
   geofence: { enabled: boolean; radiusM: number };
   billing: { upiId: string; upiQrKey: string; footerNote: string; autoPrintBill: boolean; autoPrintKot: boolean; pointsPer100: number };
   happyHour: HappyHour;
@@ -23,11 +37,19 @@ const str = (v: unknown, d: string) => (typeof v === "string" ? v : d);
 export function cafeSettings(raw: unknown): CafeSettings {
   const s = obj(raw), g = obj(s.geofence), b = obj(s.billing), h = obj(s.happyHour);
   return {
+    billDesign: billDesign(s.billDesign),
+    about: str(s.about, ""),
+    notice: str(s.notice, ""),
+    pausedMessage: str(s.pausedMessage, ""),
     orderingEnabled: bool(s.orderingEnabled, true),
     autoAcceptOrders: bool(s.autoAcceptOrders, true),
     requirePhone: bool(s.requirePhone, false),
+    whatsappReview: bool(s.whatsappReview, false),
+    payFirstTakeaway: bool(s.payFirstTakeaway, false),
+    reviewUrl: str(s.reviewUrl, ""),
     hoursOnly: bool(s.hoursOnly, false),
     minOrderPaise: Math.max(0, num(s.minOrderPaise, 0)),
+    gstPercent: typeof s.gstPercent === "number" && s.gstPercent >= 0 && s.gstPercent <= 28 ? s.gstPercent : null,
     geofence: { enabled: bool(g.enabled, false), radiusM: Math.min(5000, Math.max(50, num(g.radiusM, 300))) },
     billing: {
       upiId: str(b.upiId, ""),

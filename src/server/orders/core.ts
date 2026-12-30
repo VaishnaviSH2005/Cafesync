@@ -1,3 +1,4 @@
+import { SOLD_OUT } from "@/lib/sold-out";
 import { createHash, randomBytes } from "node:crypto";
 import { cafeSettings, happyPercent, happyPrice, inWindow, parseSchedule } from "@/lib/cafe-settings";
 import { checkGroupSelection, lineTotal } from "@/lib/order-rules";
@@ -29,8 +30,9 @@ export async function placeOrderCore(
     include: { category: { select: { schedule: true } }, variants: true, modifierLinks: { include: { group: { include: { modifiers: true } } } } },
   });
   const cafe = await tx.cafe.findFirstOrThrow({ select: { settings: true } });
-  const { happyHour } = cafeSettings(cafe.settings);
+  const { happyHour, gstPercent } = cafeSettings(cafe.settings);
   const byId = new Map(menu.map((m) => [m.id, m]));
+  const gone = new Set((await tx.menuItem.findMany({ where: SOLD_OUT, select: { id: true } })).map((d) => d.id));
 
   const lines = input.items.map((l) => {
     const item = byId.get(l.itemId);
@@ -52,7 +54,7 @@ export async function placeOrderCore(
       const g = groups.find((gr) => gr.modifiers.some((m) => m.id === id));
       const mod = g?.modifiers.find((m) => m.id === id);
       if (!mod) throw ApiError.badRequest(`An add-on isn't available for ${item.name}`);
-      if (!mod.isAvailable) throw ApiError.conflict(`“${mod.name}” is unavailable right now`);
+      if (!mod.isAvailable || (mod.dishId && gone.has(mod.dishId))) throw ApiError.conflict(`“${mod.name}” is unavailable right now`);
       chosen.push({ id: mod.id, name: mod.name, pricePaise: mod.pricePaise });
     }
     for (const g of groups) {
@@ -78,6 +80,7 @@ export async function placeOrderCore(
 
   // One open session per table = one bill. Guests at the same table share it.
   const open = await tx.tableSession.findFirst({ where: { tableId: a.tableId, status: { in: ["OPEN", "BILLING"] } }, orderBy: { openedAt: "desc" } });
+  if (open?.status === "BILLING" && (await tx.bill.count({ where: { sessionId: open.id, status: "PAID" } }))) throw ApiError.conflict("This token is already paid for. Please collect it, then scan again.");
   if (open?.status === "BILLING") throw ApiError.conflict("The bill has been requested for this table. Please ask the staff to add more.");
   const session = open ?? (await tx.tableSession.create({ data: { tableId: a.tableId, tokenHash: createHash("sha256").update(randomBytes(16)).digest("hex") } }));
 
@@ -103,7 +106,7 @@ export async function placeOrderCore(
           diet: l.item.diet,
           unitPricePaise: l.unit,
           modifiersPaise: l.modifiersPaise,
-          taxBps: l.item.taxBps,
+          taxBps: gstPercent == null ? l.item.taxBps : Math.round(gstPercent * 100),
           quantity: l.quantity,
           lineTotalPaise: l.lineTotalPaise,
           note: l.note ?? null,

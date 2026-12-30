@@ -10,6 +10,7 @@ import { api } from "@/lib/api-client";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { menuTree } from "@/server/owner/menu";
+import { ComboBuilder } from "./combo-builder";
 import { ImportExport, PriceChanger, PriceHistory, ScheduleFields, type Schedule } from "./menu-tools";
 
 type Tree = Awaited<ReturnType<typeof menuTree>>;
@@ -34,7 +35,7 @@ const DietMark = ({ diet }: { diet: keyof typeof DIET }) => (
 const rupees = (paise: number) => String(paise / 100);
 const toPaise = (v: string) => Math.round(parseFloat(v || "0") * 100);
 
-export function MenuManager(props: { tree: Tree; canManage: boolean }) {
+export function MenuManager(props: { tree: Tree; canManage: boolean; dishGst: boolean }) {
   return (
     <ToastProvider>
       <Inner {...props} />
@@ -42,7 +43,7 @@ export function MenuManager(props: { tree: Tree; canManage: boolean }) {
   );
 }
 
-function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
+function Inner({ tree, canManage, dishGst }: { tree: Tree; canManage: boolean; dishGst: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [q, setQ] = useState("");
@@ -51,6 +52,7 @@ function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
   const [editing, setEditing] = useState<{ item?: Item; categoryId?: string } | null>(null);
   const [catEdit, setCatEdit] = useState<{ cat?: Category } | null>(null);
   const [groupsOpen, setGroupsOpen] = useState(false);
+  const [combo, setCombo] = useState(false);
   const [tool, setTool] = useState<"import" | "prices" | null>(null);
   const [avail, setAvail] = useState<Record<string, boolean>>({}); // optimistic overrides
 
@@ -112,6 +114,7 @@ function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
               <Button variant="outline" disabled={totalItems === 0} onClick={() => setTool("prices")}><IndianRupee /> Change prices</Button>
               <Button variant="outline" onClick={() => setGroupsOpen(true)}><Layers /> Add-ons</Button>
               <Button variant="outline" onClick={() => setCatEdit({})}><Plus /> Category</Button>
+              <Button variant="outline" disabled={totalItems < 2} onClick={() => setCombo(true)}><Layers /> Combo</Button>
               <Button disabled={tree.categories.length === 0} onClick={() => setEditing({})}><Plus /> Add item</Button>
             </>
           )
@@ -148,10 +151,10 @@ function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
                   <span className="text-sm text-muted-foreground">{c.items.length}</span>
                   {canManage && (
                     <span className="ml-auto flex items-center gap-1">
-                      <button aria-label={`Move ${c.name} up`} className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => move(c, -1)}><ArrowUp className="size-4" /></button>
-                      <button aria-label={`Move ${c.name} down`} className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => move(c, 1)}><ArrowDown className="size-4" /></button>
-                      <button aria-label={`Edit ${c.name}`} className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => setCatEdit({ cat: c })}><Pencil className="size-4" /></button>
-                      <button aria-label={`Duplicate ${c.name}`} title="Duplicate category" className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => run(() => api(`/api/v1/menu/categories/${c.id}/duplicate`, { method: "POST" }), "Copied — it's hidden until you switch it on")}><Copy className="size-4" /></button>
+                      <button aria-label={`Move ${c.name} up`} className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => move(c, -1)}><ArrowUp className="size-4" /></button>
+                      <button aria-label={`Move ${c.name} down`} className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => move(c, 1)}><ArrowDown className="size-4" /></button>
+                      <button aria-label={`Edit ${c.name}`} className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => setCatEdit({ cat: c })}><Pencil className="size-4" /></button>
+                      <button aria-label={`Duplicate ${c.name}`} title="Duplicate category" className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200" onClick={() => run(() => api(`/api/v1/menu/categories/${c.id}/duplicate`, { method: "POST" }), "Copied — it's hidden until you switch it on")}><Copy className="size-4" /></button>
                       <Button size="sm" variant="ghost" onClick={() => setEditing({ categoryId: c.id })}><Plus /> Item</Button>
                     </span>
                   )}
@@ -206,10 +209,10 @@ function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
                                 <span className="text-xs font-semibold text-muted-foreground">{out ? "Sold out" : "Available"}</span>
                                 {canManage && (
                                   <span className="ml-auto flex">
-                                    <button className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200 hover:text-primary" aria-label={`Duplicate ${i.name}`} onClick={() => run(() => api(`/api/v1/menu/items/${i.id}/duplicate`, { method: "POST" }), "Copied")}>
+                                    <button className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200 hover:text-primary" aria-label={`Duplicate ${i.name}`} onClick={() => run(() => api(`/api/v1/menu/items/${i.id}/duplicate`, { method: "POST" }), "Copied")}>
                                       <Copy className="size-4" />
                                     </button>
-                                    <button className="rounded-md p-1.5 text-ink-400 hover:bg-cream-200 hover:text-primary" aria-label={`Edit ${i.name}`} onClick={() => setEditing({ item: i })}>
+                                    <button className="tap rounded-md p-1.5 text-ink-400 hover:bg-cream-200 hover:text-primary" aria-label={`Edit ${i.name}`} onClick={() => setEditing({ item: i })}>
                                       <Pencil className="size-4" />
                                     </button>
                                   </span>
@@ -231,8 +234,9 @@ function Inner({ tree, canManage }: { tree: Tree; canManage: boolean }) {
       {canManage && (
         <>
           {/* Mounted only while open, so each form starts from the current menu rather than the last entry. */}
-          {editing && <ItemEditor key={editing.item?.id ?? `new-${editing.categoryId ?? ""}`} open state={editing} tree={tree} onClose={() => setEditing(null)} onDone={refresh} />}
+          {editing && <ItemEditor key={editing.item?.id ?? `new-${editing.categoryId ?? ""}`} open state={editing} tree={tree} dishGst={dishGst} onClose={() => setEditing(null)} onDone={refresh} />}
           {catEdit && <CategoryEditor key={catEdit.cat?.id ?? "new-cat"} open cat={catEdit.cat} onClose={() => setCatEdit(null)} onDone={refresh} />}
+          {combo && <ComboBuilder categories={tree.categories} onClose={() => setCombo(false)} onDone={refresh} />}
           <GroupsManager open={groupsOpen} groups={tree.modifierGroups} onClose={() => setGroupsOpen(false)} onDone={refresh} />
           {tool === "import" && <ImportExport onClose={() => setTool(null)} onDone={refresh} />}
           {tool === "prices" && <PriceChanger categories={tree.categories} onClose={() => setTool(null)} onDone={refresh} />}
@@ -303,7 +307,7 @@ function CategoryEditor({ open, cat, onClose, onDone }: { open: boolean; cat?: C
 // ── Item editor ─────────────────────────────────────────────────────────────
 interface VariantRow { id?: string; name: string; price: string; isDefault: boolean }
 
-function ItemEditor({ open, state, tree, onClose, onDone }: { open: boolean; state: { item?: Item; categoryId?: string } | null; tree: Tree; onClose: () => void; onDone: () => void }) {
+function ItemEditor({ open, state, tree, dishGst, onClose, onDone }: { open: boolean; state: { item?: Item; categoryId?: string } | null; tree: Tree; dishGst: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const it = state?.item;
   const [f, setF] = useState(() => ({
@@ -399,11 +403,13 @@ function ItemEditor({ open, state, tree, onClose, onDone }: { open: boolean; sta
             <p className="mb-1.5 text-sm font-semibold text-ink-700">Food type</p>
             <Segmented value={f.diet} onChange={(v) => set("diet", v)} options={[{ value: "VEG", label: "Veg" }, { value: "NON_VEG", label: "Non-veg" }, { value: "EGG", label: "Egg" }]} />
           </div>
-          <Field label="GST" className="w-28">
-            <Select value={f.taxBps} onChange={(e) => set("taxBps", Number(e.target.value))}>
-              {GST.map((g) => <option key={g} value={g}>{g / 100}%</option>)}
-            </Select>
-          </Field>
+          {dishGst && (
+            <Field label="GST" className="w-28">
+              <Select value={f.taxBps} onChange={(e) => set("taxBps", Number(e.target.value))}>
+                {GST.map((g) => <option key={g} value={g}>{g / 100}%</option>)}
+              </Select>
+            </Field>
+          )}
         </div>
 
         <fieldset className="rounded-xl border p-4">
@@ -524,7 +530,7 @@ function GroupsManager({ open, groups, onClose, onDone }: { open: boolean; group
     <>
       <Modal open={open && !editing} onClose={onClose} title="Add-ons & options">
         <p className="mb-4 text-sm text-muted-foreground">
-          Groups of choices customers can add to a dish — like “Extra toppings” or “Sugar level”. Attach them to items from the item editor.
+          Choices like “Extra toppings” or “Sugar level”.
         </p>
         <ul className="space-y-2">
           {groups.map((g) => (
@@ -597,7 +603,7 @@ function GroupEditor({ group, onClose, onDone }: { group?: Group; onClose: () =>
               <li key={i} className="flex items-center gap-2">
                 <input className={inputCls} placeholder="Option, e.g. Extra cheese" value={o.name} onChange={(e) => setOpts((s) => s.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} aria-label="Option name" />
                 <input className={cn(inputCls, "w-24")} inputMode="decimal" placeholder="+₹" value={o.price} onChange={(e) => setOpts((s) => s.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/[^\d.]/g, "") } : x)))} aria-label="Extra price" />
-                <button aria-label="Remove option" className="rounded-md p-1.5 text-ink-400 hover:text-destructive" onClick={() => setOpts((s) => s.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
+                <button aria-label="Remove option" className="tap rounded-md p-1.5 text-ink-400 hover:text-destructive" onClick={() => setOpts((s) => s.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button>
               </li>
             ))}
           </ul>

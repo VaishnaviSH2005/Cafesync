@@ -1,7 +1,11 @@
+import { googleReviewLink } from "@/lib/google-review";
+import { liveOffers } from "@/server/platform/offers";
 import { hasUpiAddon } from "@/lib/addons";
 import { moduleOn } from "@/lib/modules";
 import { cafeSettings, isOpenAt } from "@/lib/cafe-settings";
 import { pairings } from "@/lib/pairings";
+import { isTakeawayToken, payFirstOn } from "@/server/billing/pay-first";
+import { reviewOn } from "@/server/reviews";
 import { planState } from "@/lib/plan-rules";
 import { currentSubscription } from "@/server/owner/plan";
 import type { PlaceOrderInput } from "@/schemas/order";
@@ -46,16 +50,17 @@ export async function scanTable(token: string) {
   if (!table) throw ApiError.notFound("This QR code isn't active");
   const settings = cafeSettings(table.cafe.settings);
   // Takeaway guests always give their number (nobody knows who they are otherwise); everyone else if the café asks.
-  const phoneRequired = table.kind === "TAKEAWAY" || (settings.requirePhone && moduleOn(table.cafe.featureFlags, "guestPhone"));
+  const phoneRequired = table.kind === "TAKEAWAY" || (settings.requirePhone && moduleOn(table.cafe.featureFlags, "guestPhone")) || reviewOn(table.cafe.featureFlags, table.cafe.settings);
   const allowed = await runWithTenant({ cafeId: table.cafeId, actorType: "customer" }, () => platformAllowsOrdering(table.cafe.featureFlags));
   return {
     table: { number: table.number, label: table.label, zone: table.zone?.name ?? null, takeaway: table.kind === "TAKEAWAY", room: table.kind === "ROOM" },
-    cafe: { name: table.cafe.name, slug: table.cafe.slug, tagline: table.cafe.tagline, logo: publicUrl(table.cafe.logoUrl), gstInclusive: table.cafe.gstInclusive, accent: table.cafe.accentColor },
+    cafe: { name: table.cafe.name, slug: table.cafe.slug, tagline: table.cafe.tagline, logo: publicUrl(table.cafe.logoUrl), gstInclusive: table.cafe.gstInclusive, accent: table.cafe.accentColor, notice: settings.notice, googleReview: googleReviewLink(table.cafe.featureFlags, table.cafe.settings) },
     ordering: {
-      enabled: settings.orderingEnabled && allowed && (!settings.hoursOnly || isOpenAt(table.cafe.openingHours)), autoAccept: settings.autoAcceptOrders, requirePhone: phoneRequired,
-      minOrderPaise: settings.minOrderPaise, needsLocation: settings.geofence.enabled,
+      enabled: settings.orderingEnabled && allowed && (!settings.hoursOnly || isOpenAt(table.cafe.openingHours)), autoAccept: settings.autoAcceptOrders, requirePhone: phoneRequired, ...(isTakeawayToken(table) && payFirstOn(table.cafe.featureFlags, table.cafe.settings) ? { payFirst: true } : {}), ...(reviewOn(table.cafe.featureFlags, table.cafe.settings) ? { review: true } : {}),
+      ...(settings.pausedMessage ? { pausedMessage: settings.pausedMessage } : {}), minOrderPaise: settings.minOrderPaise, needsLocation: settings.geofence.enabled,
     },
     menu: await publicMenu(table.cafeId),
+    offers: await liveOffers(table.cafeId),
     pairings: await menuPairings(table.cafeId),
   };
 }
@@ -65,7 +70,7 @@ export async function placeCustomerOrder(token: string, input: PlaceOrderInput) 
     const settings = cafeSettings(table.cafe.settings);
     if (!settings.orderingEnabled || !(await platformAllowsOrdering(table.cafe.featureFlags))) throw ApiError.conflict("This café isn't taking orders from tables right now. Please ask the staff.");
     if (settings.hoursOnly && !isOpenAt(table.cafe.openingHours)) throw ApiError.conflict("The café is closed right now. Please order during opening hours.");
-    if ((table.kind === "TAKEAWAY" || (moduleOn(table.cafe.featureFlags, "guestPhone") && settings.requirePhone)) && !input.guestPhone) throw ApiError.badRequest("Please enter your mobile number to order");
+    if ((table.kind === "TAKEAWAY" || (moduleOn(table.cafe.featureFlags, "guestPhone") && settings.requirePhone) || reviewOn(table.cafe.featureFlags, table.cafe.settings)) && !input.guestPhone) throw ApiError.badRequest("Please enter your mobile number to order");
     if (settings.geofence.enabled && table.cafe.latitude != null && table.cafe.longitude != null) {
       if (!input.location) throw ApiError.badRequest("Please allow location access so we know you're at the café");
       const metres = distanceKm(table.cafe.latitude, table.cafe.longitude, input.location.lat, input.location.lng) * 1000;
@@ -80,7 +85,7 @@ export async function placeCustomerOrder(token: string, input: PlaceOrderInput) 
       // A bored kid with a phone shouldn't be able to bury the kitchen.
       const recent = await tx.order.count({ where: { source: "CUSTOMER", session: { tableId: table.id }, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } } });
       if (recent >= 10) throw ApiError.tooMany(120);
-      const placed = await placeOrderCore(tx, { tableId: table.id, input, source: "CUSTOMER", autoAccept: settings.autoAcceptOrders });
+      const placed = await placeOrderCore(tx, { tableId: table.id, input, source: "CUSTOMER", autoAccept: settings.autoAcceptOrders && !(isTakeawayToken(table) && payFirstOn(table.cafe.featureFlags, table.cafe.settings)) });
       if (placed.replay) return placed;
 
       const mine = await tx.order.findFirstOrThrow({ where: { id: placed.orderId }, select: { sessionId: true, subtotalPaise: true } });

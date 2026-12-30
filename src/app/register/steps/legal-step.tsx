@@ -43,7 +43,7 @@ export function LegalStep({ form }: { form: UseFormReturn<FormValues> }) {
 
       <p className="flex items-start gap-2.5 rounded-xl bg-cream-200 p-4 text-[13px] leading-relaxed text-ink-700">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-cherry-700" />
-        Your documents are stored privately and shown only to the CafeOS verification team through short-lived links. They are never visible to guests.
+        Your documents are stored privately and shown only to the CafeSync verification team through short-lived links. They are never visible to guests.
       </p>
     </div>
   );

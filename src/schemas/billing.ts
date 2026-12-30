@@ -30,6 +30,7 @@ export const paymentInput = z.object({
   mode: z.enum(["CASH", "UPI", "CARD"]),
   amountPaise: paise,
   reference: text(60).optional(),
+  customerPhone: optionalPhone,
   idempotencyKey: idem.optional(),
 });
 
@@ -55,6 +56,12 @@ export const printerInput = z.object({
   name: text(40).min(1, "Give the printer a name"),
   kind: z.enum(["THERMAL_80", "THERMAL_58", "A4"]).default("THERMAL_80"),
   connection: z.enum(["AGENT", "BROWSER"]).default("AGENT"),
+  target: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("windows"), share: z.string().trim().max(120).regex(/^\\\\[^\\/:*?"<>|&^%]+\\[^\\/:*?"<>|&^%]+$/, "A shared printer looks like \\\\localhost\\POS80") }),
+    z.object({ type: z.literal("bluetooth"), port: z.string().trim().regex(/^(COM[1-9]\d{0,2}|\/dev\/rfcomm\d{1,2})$/i, "A Bluetooth port looks like COM5") }),
+    z.object({ type: z.literal("lan"), host: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]+$/, "Enter the printer's IP address, like 192.168.1.50"), port: z.number().int().min(1).max(65535) }),
+    z.object({ type: z.literal("browser") }),
+  ]).optional(),
   purpose: z.enum(["BILL", "KITCHEN"]).default("BILL"),
   isDefault: z.boolean().default(false),
 });

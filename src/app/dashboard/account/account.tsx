@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 interface Plan {
   subscription: { plan: string; planCode: string; expiresAt: string; state: string; daysLeft: number } | null;
   usage: { label: string; used: number; max: number }[];
-  plans: { code: string; name: string; pricePaise: number; intervalDays: number; maxTables: number; maxStaff: number; maxMenuItems: number }[];
+  plans: { code: string; name: string; pricePaise: number; intervalDays: number; maxTables: number; maxMenuItems: number }[];
   addon: { name: string; pricePaise: number; intervalDays: number; summary: string; note: string; on: boolean };
   invoices: { id: string; number: string; totalPaise: number; status: string; issuedAt: string }[];
 }
@@ -68,7 +68,7 @@ export function Account({ plan, tickets, contact, email, impersonating }: { plan
                 <div key={p.code} className={cn("rounded-xl border p-4", p.code === plan.subscription?.planCode && "border-cherry-600 ring-2 ring-cherry-100")}>
                   <p className="font-serif text-lg font-semibold">{p.name}</p>
                   <p className="text-2xl font-bold">{p.pricePaise ? formatINR(p.pricePaise) : "Free"}<span className="text-sm font-normal text-muted-foreground">{p.pricePaise ? ` / ${p.intervalDays} days` : ""}</span></p>
-                  <p className="mt-1 text-sm text-muted-foreground">{p.maxTables} tables · {p.maxStaff} staff · {p.maxMenuItems} items</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{p.maxTables} tables · unlimited staff · {p.maxMenuItems} items</p>
                   <p className="text-sm text-muted-foreground">UPI payments: not included</p>
                 </div>
               ))}

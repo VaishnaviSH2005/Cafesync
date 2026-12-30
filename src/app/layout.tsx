@@ -7,7 +7,7 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axe
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "CafeOS — run your café beautifully", template: "%s · CafeOS" },
+  title: { default: "CafeSync — run your café beautifully", template: "%s · CafeSync" },
   description: "QR ordering, live kitchen display, billing and reports for cafés and restaurants.",
   icons: { apple: "/icons/apple-touch-icon.png" },
 };

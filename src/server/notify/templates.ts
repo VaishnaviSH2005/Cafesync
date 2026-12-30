@@ -5,7 +5,7 @@ type Out = Pick<Message, "subject" | "body">;
 /** Message copy for platform events. Plain text; WhatsApp/SMS reuse `body`. */
 export const templates = {
   "cafe.approved": (p: { owner: string; cafe: string; loginUrl: string }): Out => ({
-    subject: `${p.cafe} is approved on CafeOS 🎉`,
+    subject: `${p.cafe} is approved on CafeSync 🎉`,
     body: `Hi ${p.owner}, great news — ${p.cafe} has been approved. Sign in at ${p.loginUrl} to add your menu and tables, and start taking orders.`,
   }),
   "cafe.rejected": (p: { owner: string; cafe: string; reason: string; fixUrl: string }): Out => ({
@@ -14,7 +14,7 @@ export const templates = {
   }),
   "cafe.suspended": (p: { owner: string; cafe: string; reason: string }): Out => ({
     subject: `${p.cafe} has been suspended`,
-    body: `Hi ${p.owner}, ${p.cafe} has been suspended and can't take orders right now. Reason: ${p.reason}. Please contact CafeOS support to resolve this.`,
+    body: `Hi ${p.owner}, ${p.cafe} has been suspended and can't take orders right now. Reason: ${p.reason}. Please contact CafeSync support to resolve this.`,
   }),
   "cafe.reactivated": (p: { owner: string; cafe: string; loginUrl: string }): Out => ({
     subject: `${p.cafe} is active again`,
@@ -25,8 +25,8 @@ export const templates = {
     body: `Hi ${p.owner}, thanks — your updated details for ${p.cafe} are back in the review queue.`,
   }),
   "user.password_reset": (p: { owner: string }): Out => ({
-    subject: "Your CafeOS password was reset",
-    body: `Hi ${p.owner}, a CafeOS administrator reset your password. Use the temporary password shared with you separately, then change it from Settings.`,
+    subject: "Your CafeSync password was reset",
+    body: `Hi ${p.owner}, a CafeSync administrator reset your password. Use the temporary password shared with you separately, then change it from Settings.`,
   }),
 } as const;
 

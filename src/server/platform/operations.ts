@@ -17,7 +17,7 @@ const audit = (actor: Actor, action: string, entity: string, entityId: string, c
   writeAudit({ action, entity, entityId, cafeId, meta, actorId: actor.userId, actorRole: actor.role, ip: actor.ip, userAgent: actor.userAgent }, tx);
 
 // ── Platform settings ──
-export const DEFAULT_PLATFORM: PlatformSettings = { name: "CafeOS", supportEmail: "", supportPhone: "", gstin: "", invoiceTaxBps: 1800 };
+export const DEFAULT_PLATFORM: PlatformSettings = { name: "CafeSync", supportEmail: "", supportPhone: "", gstin: "", invoiceTaxBps: 1800, signupsOpen: true, signupsClosedMessage: "" };
 
 export async function platformSettings(): Promise<PlatformSettings> {
   const row = await adminDb.platformSetting.findUnique({ where: { key: "platform" } });
@@ -121,15 +121,15 @@ export async function cafeSubscription(cafeId: string) {
 }
 
 export async function setFlags(cafeId: string, input: z.output<typeof flagsInput>, actor: Actor) {
-  const { invoice: raiseInvoice, ...flags } = input;
-  const cafe = await adminDb.cafe.findFirst({ where: { id: cafeId, deletedAt: null }, select: { featureFlags: true } });
+  const { invoice: raiseInvoice, googleReviewUrl, ...flags } = input;
+  const cafe = await adminDb.cafe.findFirst({ where: { id: cafeId, deletedAt: null }, select: { featureFlags: true, settings: true } });
   if (!cafe) throw ApiError.notFound("Café not found");
   const next = { ...((cafe.featureFlags ?? {}) as object), ...flags };
   const newlyOn = flags.upiPayments === true && !hasUpiAddon(cafe.featureFlags);
   const settings = newlyOn && raiseInvoice ? await platformSettings() : null;
 
   const invoice = await adminDb.$transaction(async (tx) => {
-    await tx.cafe.update({ where: { id: cafeId }, data: { featureFlags: next } });
+    await tx.cafe.update({ where: { id: cafeId }, data: { featureFlags: next, ...(googleReviewUrl !== undefined ? { settings: { ...((cafe.settings ?? {}) as object), googleReviewUrl } } : {}) } });
     if (!settings) return null;
     // The add-on is billed like a plan: one period up front, GST on top, due in a week.
     const number = await invoiceNumber(tx);

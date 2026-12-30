@@ -1,3 +1,4 @@
+import { billDesign } from "@/lib/bill-design";
 import { describe, expect, it } from "vitest";
 import { allocate, computeBill, couponProblem, discountAmount, upiLink } from "@/lib/billing";
 import { cafeSettings, happyPercent, happyPrice, inWindow } from "@/lib/cafe-settings";
@@ -122,5 +123,22 @@ describe("thermal printing", () => {
     expect(text).toContain("ORDER 4");
     expect(text).toContain("** no sambar");
     expect(text).toContain("Note: Less spicy");
+  });
+});
+
+describe("bill design", () => {
+  const bare = {
+    cafe: { name: "Cafe", address: "MG Road", phone: null, gstin: "29ABCDE1234F1Z5", fssai: null, logo: null, accent: "#000000" },
+    billNo: 1, status: "PAID" as const, dateIso: "2026-01-01T10:00:00Z", table: "Table 1", customerName: null, items: [], gstInclusive: true,
+    subtotalPaise: 0, discountPaise: 0, couponCode: null, serviceChargePaise: 0, taxBreakup: [], roundOffPaise: 0, tipPaise: 0, totalPaise: 0, paidPaise: 0, payments: [], upi: null, footer: "",
+  };
+  it("hides what the owner switched off but always prints the CafeSync mark", () => {
+    const design = billDesign({ showAddress: false, showGstin: false, title: "Tax Invoice", watermark: false });
+    const text = receiptEscpos({ ...bare, design }, 58).toString("latin1");
+    expect(text).not.toContain("MG Road");
+    expect(text).not.toContain("GSTIN");
+    expect(text).toContain("TAX INVOICE");
+    expect(text).toContain("CafeSync");
+    expect(receiptEscpos(bare, 80).toString("latin1")).toContain("CafeSync");
   });
 });

@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { newCafeInput } from "@/schemas/team";
 import { withAuth } from "@/server/auth/guard";
-import { listCafes, SORTABLE } from "@/server/platform/cafes";
+import { actorFrom } from "@/server/http";
+import { createCafeWithOwner, listCafes, SORTABLE } from "@/server/platform/cafes";
 
 const q = z.object({
   q: z.string().max(100).optional(),
@@ -15,4 +17,8 @@ const q = z.object({
 
 export const GET = withAuth({ platform: true, permission: "platform.cafes.manage" }, async ({ req }) =>
   Response.json(await listCafes(q.parse(Object.fromEntries(req.nextUrl.searchParams)))),
+);
+
+export const POST = withAuth({ platform: true, permission: "platform.cafes.manage" }, async ({ req, principal }) =>
+  Response.json(await createCafeWithOwner(newCafeInput.parse(await req.json()), actorFrom(principal, req)), { status: 201 }),
 );

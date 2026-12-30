@@ -110,7 +110,7 @@ export function BillPanel({ token, version, onPaid, claimed, onClaim }: { token:
 
 export interface Settled { visitId: string; receipt: string; rated: boolean; canRate: boolean }
 
-export function SettledCard({ token, visit, onNewOrder }: { token: string; visit: Settled; onNewOrder: () => void }) {
+export function SettledCard({ token, visit, onNewOrder, googleReview }: { token: string; visit: Settled; onNewOrder: () => void; googleReview: string | null }) {
   const t = useT();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -130,6 +130,7 @@ export function SettledCard({ token, visit, onNewOrder }: { token: string; visit
         <a href={visit.receipt} target="_blank" rel="noopener" className={buttonVariants({ variant: "outline" })}>{t("View receipt")}</a>
         <Button variant="secondary" onClick={onNewOrder}>{t("Start a new order")}</Button>
       </div>
+      {googleReview && <a href={googleReview} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "w-full")}>{t("Review us on Google")}</a>}
       {visit.canRate && (
         <div className="border-t pt-4">
           {sent ? <p className="font-semibold text-success">{t("Thanks for your feedback!")}</p> : (
@@ -137,7 +138,7 @@ export function SettledCard({ token, visit, onNewOrder }: { token: string; visit
               <p className="font-semibold">{t("How was your visit?")}</p>
               <div className="mt-2 flex justify-center gap-1" role="radiogroup" aria-label={t("How was your visit?")}>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} role="radio" aria-checked={rating === n} aria-label={t("{n} stars", { n })} onClick={() => setRating(n)} className="p-1">
+                  <button key={n} role="radio" aria-checked={rating === n} aria-label={t("{n} stars", { n })} onClick={() => setRating(n)} className="tap p-1">
                     <Star className={cn("size-9", n <= rating ? "fill-amber-500 text-amber-500" : "text-cream-400")} />
                   </button>
                 ))}

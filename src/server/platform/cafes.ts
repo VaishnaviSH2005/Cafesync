@@ -10,7 +10,7 @@ import { gridPositions } from "@/server/owner/tables";
 import { notify } from "@/server/notify";
 import { templates } from "@/server/notify/templates";
 import { writeAudit } from "./audit";
-import { ensureDefaultTeam } from "./default-team";
+import { uniqueSlug } from "./slug";
 import { canTransition, TRANSITIONS, type CafeAction } from "./transitions";
 
 export interface Actor {
@@ -66,7 +66,6 @@ export async function transitionCafe(cafeId: string, action: CafeAction, actor: 
         });
       }
       await createRequestedTables(tx, cafeId, cafe.settings, cafe.services, cafe.featureFlags);
-      await ensureDefaultTeam(tx, cafeId); // the café starts with an owner, a kitchen and a cashier login
     }
     if (action === "suspend") {
       // Revoke every session of the cafe's users immediately (JWTs carry a token version).
@@ -132,6 +131,31 @@ async function notifyOwner(
     await notify({ channel: "SMS", template, to: owner.phone, body: msg.body, cafeId, userId: owner.id });
     // WhatsApp is provider-agnostic: enable by registering a provider for the channel.
   }
+}
+
+/** The platform admin sets up a café and its owner directly. It is approved at once, like any other approval. */
+export async function createCafeWithOwner(input: { name: string; locality: string; ownerName: string; email: string; phone: string | null; tables: number }, actor: Actor) {
+  const taken = await adminDb.user.findFirst({ where: { OR: [{ email: input.email }, ...(input.phone ? [{ phone: input.phone }] : [])] }, select: { id: true } });
+  if (taken) throw ApiError.conflict("That email or mobile number already has an account");
+  const slug = await uniqueSlug(input.name);
+  const password = generateTempPassword();
+  const passwordHash = await hashPassword(password);
+  const id = await adminDb.$transaction(async (tx) => {
+    const cafe = await tx.cafe.create({
+      data: {
+        slug, name: input.name, locality: input.locality, city: "Davangere", phones: input.phone ? [input.phone] : [], cuisines: [], email: input.email,
+        status: "PENDING", submittedAt: new Date(),
+        openingHours: Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, { closed: false, open: "08:00", close: "22:00" }])),
+        settings: { requestedTables: input.tables, autoAcceptOrders: true, orderingEnabled: true },
+      },
+      select: { id: true },
+    });
+    await tx.user.create({ data: { cafeId: cafe.id, email: input.email, phone: input.phone, name: input.ownerName, passwordHash, role: "OWNER", permissions: [] } });
+    await writeAudit({ action: "cafe.create", actorId: actor.userId, actorRole: actor.role, cafeId: cafe.id, entity: "Cafe", entityId: cafe.id, meta: { slug }, ip: actor.ip, userAgent: actor.userAgent }, tx);
+    return cafe.id;
+  });
+  await transitionCafe(id, "approve", actor);
+  return { id, email: input.email, tempPassword: password };
 }
 
 /** Apply the same action to many cafes. Failures are reported per cafe instead of aborting the batch. */
@@ -241,11 +265,13 @@ export async function listCafes(query: CafeQuery) {
 }
 
 export async function cafeFacets() {
-  const [cities, plans] = await Promise.all([
+  const [cities, plans, byStatus] = await Promise.all([
     adminDb.cafe.findMany({ where: { deletedAt: null }, distinct: ["city"], select: { city: true }, orderBy: { city: "asc" } }),
     adminDb.plan.findMany({ where: { isActive: true }, select: { code: true, name: true }, orderBy: { sortOrder: "asc" } }),
+    adminDb.cafe.groupBy({ by: ["status"], where: { deletedAt: null }, _count: { _all: true } }),
   ]);
-  return { cities: cities.map((c) => c.city), plans };
+  const counts: Partial<Record<CafeStatus, number>> = Object.fromEntries(byStatus.map((s) => [s.status, s._count._all]));
+  return { cities: cities.map((c) => c.city), plans, counts };
 }
 
 export async function getCafeDetail(id: string) {

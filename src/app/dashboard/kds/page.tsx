@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Kitchen" };
 export const dynamic = "force-dynamic";
 
 export default async function KdsPage() {
-  const p = await requirePage({ permission: ["kds.use", "orders.manage"] });
+  const p = await requirePage({ permission: "kds.use" });
   const canStock = p.permissions.has("menu.availability") || p.permissions.has("menu.manage");
   const { all, stock } = await runWithTenant({ cafeId: p.cafeId!, actorType: "user", actorId: p.userId }, async () => ({
     all: await listOrders({ scope: "active" }),

@@ -14,7 +14,7 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     try {
-      await api("/api/admin/settings", { method: "PUT", json: { name: f.name, supportEmail: f.supportEmail, supportPhone: f.supportPhone, gstin: f.gstin, invoiceTaxBps: Math.round(Number(f.tax) * 100) } });
+      await api("/api/admin/settings", { method: "PUT", json: { name: f.name, supportEmail: f.supportEmail, supportPhone: f.supportPhone, gstin: f.gstin, invoiceTaxBps: Math.round(Number(f.tax) * 100), signupsOpen: f.signupsOpen === "on", signupsClosedMessage: f.signupsClosedMessage } });
       toast("ok", "Saved"); router.refresh();
     } catch (err) { toast("err", (err as Error).message); }
   };
@@ -29,6 +29,11 @@ export function SettingsForm({ initial }: { initial: PlatformSettings }) {
           <Field label="Your GSTIN"><input name="gstin" defaultValue={initial.gstin} maxLength={15} className={inputCls} /></Field>
           <Field label="GST on your invoices (%)"><input name="tax" type="number" min={0} max={28} step="0.01" defaultValue={initial.invoiceTaxBps / 100} className={inputCls} /></Field>
         </div>
+        <label className="flex items-center justify-between gap-4 border-t pt-4 text-sm font-semibold">
+          <span>Allow new cafés to register<span className="block font-normal text-muted-foreground">Off: the sign-up page is closed. You can still add a café yourself.</span></span>
+          <input name="signupsOpen" type="checkbox" defaultChecked={initial.signupsOpen} className="size-5 accent-cherry-600" />
+        </label>
+        <Field label="Message while sign-ups are closed"><input name="signupsClosedMessage" maxLength={200} defaultValue={initial.signupsClosedMessage} className={inputCls} /></Field>
         <Button type="submit">Save settings</Button>
       </form>
     </div>

@@ -1,3 +1,4 @@
+import { SOLD_OUT } from "@/lib/sold-out";
 import { createHash, randomBytes } from "node:crypto";
 import { cafeSettings, happyPercent, happyPrice, inWindow, parseSchedule } from "@/lib/cafe-settings";
 import { moduleOn } from "@/lib/modules";
@@ -54,6 +55,8 @@ export async function publicMenu(cafeId: string) {
   });
   const cafe = await adminDb.cafe.findUniqueOrThrow({ where: { id: cafeId }, select: { settings: true } });
   const { happyHour } = cafeSettings(cafe.settings);
+  const gone = new Set((await adminDb.menuItem.findMany({ where: { cafeId, ...SOLD_OUT }, select: { id: true } })).map((d) => d.id));
+  const left = (mods: { dishId: string | null }[]) => mods.filter((m) => !m.dishId || !gone.has(m.dishId)).length;
   return cats
     // "Breakfast only" categories disappear outside their hours.
     .filter((c) => { const s = parseSchedule(c.schedule); return !s || inWindow(s); })
@@ -62,12 +65,12 @@ export async function publicMenu(cafeId: string) {
       items: c.items.map((i) => ({
         offPercent: off,
         id: i.id, name: i.name, nameKn: i.nameKn, description: i.description, descriptionKn: i.descriptionKn,
-        image: publicUrl(i.imageUrl), diet: i.diet, pricePaise: happyPrice(i.pricePaise, off), tags: i.tags, isAvailable: i.isAvailable && (i.stockCount == null || i.stockCount > 0),
+        image: publicUrl(i.imageUrl), diet: i.diet, pricePaise: happyPrice(i.pricePaise, off), tags: i.tags, isAvailable: i.isAvailable && (i.stockCount == null || i.stockCount > 0) && i.modifierLinks.every((l) => left(l.group.modifiers) >= l.group.minSelect),
         prepMinutes: i.prepMinutes,
         variants: i.variants.map((v) => ({ id: v.id, name: v.name, nameKn: v.nameKn, pricePaise: happyPrice(v.pricePaise, off), isDefault: v.isDefault })),
         groups: i.modifierLinks.map((l) => ({
           id: l.group.id, name: l.group.name, nameKn: l.group.nameKn, minSelect: l.group.minSelect, maxSelect: l.group.maxSelect,
-          options: l.group.modifiers.map((m) => ({ id: m.id, name: m.name, nameKn: m.nameKn, pricePaise: m.pricePaise })),
+          options: l.group.modifiers.filter((m) => !m.dishId || !gone.has(m.dishId)).map((m) => ({ id: m.id, name: m.name, nameKn: m.nameKn, pricePaise: m.pricePaise })),
         })),
       })),
     }; })
@@ -115,6 +118,7 @@ export async function publicCafePage(slug: string, slot?: { date: string; time: 
       slug: cafe.slug, name: cafe.name, tagline: cafe.tagline, cuisines: cafe.cuisines, logo: publicUrl(cafe.logoUrl), cover: publicUrl(cafe.coverUrl),
       locality: cafe.locality, city: cafe.city, landmark: cafe.landmark, addressLine: cafe.addressLine, latitude: cafe.latitude, longitude: cafe.longitude,
       phones: cafe.phones, social, openingHours: cafe.openingHours, services: cafe.services, accent: cafe.accentColor,
+      about: cafeSettings(cafe.settings).about, notice: cafeSettings(cafe.settings).notice,
     },
     takeaway: tokens > 0 && moduleOn(cafe.featureFlags, "takeaway") && moduleOn(cafe.featureFlags, "ordering"),
     reservations: { enabled: settings.enabled, durationMin: settings.durationMin, autoConfirm: settings.autoConfirm, minLeadMin: settings.minLeadMin, maxAdvanceDays: settings.maxAdvanceDays },

@@ -1,4 +1,4 @@
-# CafeOS
+# CafeSync
 
 Multi-tenant software for cafés and restaurants: QR table ordering, kitchen display, billing with GST,
 printing, reservations, reports, and a platform admin to approve and manage cafés.

@@ -1,4 +1,4 @@
-// CafeOS data model.
+// CafeSync data model.
 //
 // Conventions
 //  - Money is stored as integers in paise (₹1 = 100 paise). Percentages are basis points (5% = 500).
@@ -345,6 +345,7 @@ model Cafe {
   bills           Bill[]
   payments        Payment[]
   coupons         Coupon[]
+  offers Offer[]
   customers       Customer[]
   feedback        Feedback[]
   shifts          StaffShift[]
@@ -687,6 +688,8 @@ model Modifier {
   groupId     String   @db.Uuid
   name        String
   nameKn      String?
+  /// Set on combo choices: the dish this option stands for.
+  dishId      String?  @db.Uuid
   pricePaise  Int      @default(0)
   isAvailable Boolean  @default(true)
   sortOrder   Int      @default(0)
@@ -821,6 +824,7 @@ model Bill {
   discountValue      Int          @default(0) // bps for PERCENT, paise for FLAT
   discountPaise      Int          @default(0)
   couponId           String?      @db.Uuid
+  offerId            String?      @db.Uuid
   serviceChargePaise Int          @default(0)
   cgstPaise          Int          @default(0)
   sgstPaise          Int          @default(0)
@@ -842,6 +846,7 @@ model Bill {
   cafe     Cafe         @relation(fields: [cafeId], references: [id], onDelete: Cascade)
   session  TableSession @relation(fields: [sessionId], references: [id], onDelete: NoAction)
   coupon   Coupon?      @relation(fields: [couponId], references: [id])
+  offer   Offer?  @relation(fields: [offerId], references: [id])
   payments Payment[]
 
   @@unique([cafeId, billNo])
@@ -869,6 +874,28 @@ model Payment {
   @@unique([cafeId, providerRef])
   @@index([cafeId, billId])
   @@index([cafeId, createdAt])
+}
+
+model Offer {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  cafeId           String       @default(dbgenerated("(current_setting('app.cafe_id'::text, true))::uuid")) @db.Uuid
+  title            String
+  details          String?
+  type             DiscountType
+  value            Int // bps for PERCENT, paise for FLAT
+  minOrderPaise    Int          @default(0)
+  maxDiscountPaise Int?
+  startsOn         DateTime     @db.Date
+  endsOn           DateTime     @db.Date
+  isPublished      Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  deletedAt        DateTime?
+
+  cafe  Cafe   @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  bills Bill[]
+
+  @@index([cafeId, endsOn])
 }
 
 model Coupon {
@@ -904,6 +931,12 @@ model Customer {
   loyaltyPoints Int       @default(0)
   visits        Int       @default(0)
   lastVisitAt   DateTime?
+  email         String?
+  diet          String?
+  birthday      DateTime? @db.Date
+  anniversary   DateTime? @db.Date
+  notes         String?
+  whatsappOptIn Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

@@ -1,3 +1,4 @@
+import { SOLD_OUT } from "@/lib/sold-out";
 import type { PublicMenuCategory } from "@/components/menu-view";
 import { cafeSettings, happyPercent, happyPrice, inWindow, parseSchedule } from "@/lib/cafe-settings";
 import { db } from "@/server/db/client";
@@ -8,6 +9,8 @@ export async function staffMenu(): Promise<PublicMenuCategory[]> {
   const { categories, modifierGroups } = await menuTree();
   const cafe = await db.cafe.findFirstOrThrow({ select: { settings: true } });
   const { happyHour } = cafeSettings(cafe.settings);
+  const gone = new Set((await db.menuItem.findMany({ where: SOLD_OUT, select: { id: true } })).map((d) => d.id));
+  const left = (gid: string) => modifierGroups.find((g) => g.id === gid)?.modifiers.filter((m) => m.isAvailable && (!m.dishId || !gone.has(m.dishId))) ?? [];
   return categories
     .filter((c) => { const s = parseSchedule(c.schedule); return c.isActive && (!s || inWindow(s)); })
     .map((c) => { const off = happyPercent(happyHour, c.id); return {
@@ -16,12 +19,12 @@ export async function staffMenu(): Promise<PublicMenuCategory[]> {
         offPercent: off,
         id: i.id, name: i.name, nameKn: i.nameKn, description: i.description, descriptionKn: i.descriptionKn, image: i.image,
         diet: i.diet, pricePaise: happyPrice(i.pricePaise, off), tags: i.tags, prepMinutes: i.prepMinutes,
-        isAvailable: i.isAvailable && (i.stockCount == null || i.stockCount > 0),
+        isAvailable: i.isAvailable && (i.stockCount == null || i.stockCount > 0) && i.modifierGroupIds.every((gid) => left(gid).length >= (modifierGroups.find((g) => g.id === gid)?.minSelect ?? 0)),
         variants: i.variants.map((v) => ({ id: v.id, name: v.name, nameKn: v.nameKn, pricePaise: happyPrice(v.pricePaise, off), isDefault: v.isDefault })),
         groups: i.modifierGroupIds.flatMap((gid) => {
           const g = modifierGroups.find((x) => x.id === gid);
           return g ? [{ id: g.id, name: g.name, nameKn: g.nameKn, minSelect: g.minSelect, maxSelect: g.maxSelect,
-            options: g.modifiers.filter((m) => m.isAvailable).map((m) => ({ id: m.id, name: m.name, nameKn: m.nameKn, pricePaise: m.pricePaise })) }] : [];
+            options: left(g.id).map((m) => ({ id: m.id, name: m.name, nameKn: m.nameKn, pricePaise: m.pricePaise })) }] : [];
         }),
       })),
     }; })

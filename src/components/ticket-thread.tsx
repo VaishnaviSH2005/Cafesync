@@ -19,7 +19,7 @@ export function TicketThread({ messages, mine }: { messages: Message[]; mine: "c
         return (
           <li key={m.id} className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm", own ? "ml-auto bg-cherry-50" : "bg-cream-100")}>
             <p className="whitespace-pre-wrap">{m.body}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">{m.fromAdmin ? "CafeOS support" : "Café"} · {when(m.at)}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{m.fromAdmin ? "CafeSync support" : "Café"} · {when(m.at)}</p>
           </li>
         );
       })}

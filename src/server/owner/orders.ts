@@ -4,6 +4,8 @@ import { istDayRange, todayIST } from "@/lib/reservation-rules";
 import type { PlaceOrderInput } from "@/schemas/order";
 import { refreshBill } from "@/server/billing/core";
 import { queueKot, tryPrint } from "@/server/billing/print";
+import { closeIfCollected, paysFirst } from "@/server/billing/core";
+import { isTakeawayToken, payFirstOn } from "@/server/billing/pay-first";
 import { db, tenantTx, type TenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
 import { orderSelect, orderView, placeOrderCore } from "@/server/orders/core";
@@ -25,7 +27,13 @@ export async function listOrders(opts: { scope?: "active" | "today"; status?: Or
     take: 200,
     select: orderSelect,
   });
-  return rows.map(orderView);
+  const views = rows.map(orderView);
+  // Pay-first takeaway orders wait for money, not for an "Accept": tell the board which bill to open.
+  const cafe = await db.cafe.findFirstOrThrow({ select: { featureFlags: true, settings: true } });
+  if (!payFirstOn(cafe.featureFlags, cafe.settings)) return views;
+  const waiting = await db.order.findMany({ where: { id: { in: views.map((v) => v.id) }, status: "PENDING_CONFIRMATION" }, select: { id: true, sessionId: true, session: { select: { table: { select: { kind: true, number: true } } } } } });
+  const pay = new Map(waiting.filter((o) => isTakeawayToken(o.session.table)).map((o) => [o.id, o.sessionId]));
+  return views.map((v) => ({ ...v, payAt: pay.get(v.id) }));
 }
 
 /** Mobile numbers guests gave, by order id — for the staff orders screen only (guests never see each other's). */
@@ -48,6 +56,7 @@ export async function applyOrderAction(id: string, action: OrderAction, reason?:
     const to = nextStatus(cur.status as OrderStatus, action);
     if (!to) throw ApiError.conflict(`This order is ${cur.status.replace("_", " ").toLowerCase()} and can't be moved that way`);
 
+    if (action === "accept" && (await paysFirst(tx, cur.sessionId))) throw ApiError.conflict("Take the payment first. The order then goes to the kitchen by itself.");
     if (action === "cancel" && (cur.session.bill?.paidPaise ?? 0) > 0) throw ApiError.conflict("Money has already been taken for this order. Void the bill instead.");
 
     const moved = await tx.order.updateMany({
@@ -66,6 +75,7 @@ export async function applyOrderAction(id: string, action: OrderAction, reason?:
     }
     await tx.orderItem.updateMany({ where: { orderId: id, status: { not: "CANCELLED" } }, data: { status: ITEM_STATUS[action] } });
     if (action === "cancel" || action === "accept") await refreshBill(tx, cur.sessionId);
+    if (action === "serve" || action === "cancel") await closeIfCollected(tx, cur.sessionId);
   });
   if (action === "accept") await tryPrint(() => queueKot(id));
   return getOrder(id);

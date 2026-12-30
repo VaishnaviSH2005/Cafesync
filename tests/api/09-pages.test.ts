@@ -27,9 +27,9 @@ describe("owner dashboard pages", () => {
     ["/dashboard", "Get your café ready"],
     ["/dashboard/menu", "Masala Dosa Special"],
     ["/dashboard/tables", "Tables"],
-    ["/dashboard/tables/qr", "Scan to view the menu"],
+    ["/dashboard/tables/qr", "Contactless dining"],
     ["/dashboard/reservations", "Reservations"],
-    ["/dashboard/profile", "Opening hours"],
+    ["/dashboard/settings?tab=hours", "Opening hours"],
   ] as const) {
     it(`${path} renders for the owner`, async () => {
       const r = await html(owner, path);
@@ -57,7 +57,7 @@ describe("owner dashboard pages", () => {
 
   it("staff without the permission can't open management pages", async () => {
     for (const c of [cashier, kitchen]) {
-      for (const path of ["/dashboard/tables", "/dashboard/profile"]) {
+      for (const path of ["/dashboard/tables", "/dashboard/settings?tab=hours"]) {
         const r = await html(c, path);
         expect(r.status === 200 && r.body.includes("Add tables")).toBe(false);
         expect(r.status === 200 && r.body.includes("Opening hours")).toBe(false);
@@ -66,7 +66,7 @@ describe("owner dashboard pages", () => {
   });
 
   it("signed-out visitors are sent to the login page", async () => {
-    for (const path of ["/dashboard/tables", "/dashboard/reservations", "/dashboard/profile"]) {
+    for (const path of ["/dashboard/tables", "/dashboard/reservations", "/dashboard/settings?tab=hours"]) {
       const r = await html(guest(), path);
       expect(r.status).toBeGreaterThanOrEqual(300);
       expect(r.status).toBeLessThan(400);

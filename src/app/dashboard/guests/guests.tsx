@@ -1,57 +1,24 @@
 "use client";
 
-import { MessageSquareText, Star, Users } from "lucide-react";
+import { MessageSquareText, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Empty, inputCls, PageHeader, Segmented, useToast } from "@/components/ui/kit";
+import { Empty, inputCls, PageHeader, useToast } from "@/components/ui/kit";
 import { api } from "@/lib/api-client";
 
-interface Customers { total: number; repeat: number; customers: { id: string; name: string | null; phone: string; visits: number; points: number; lastVisitAt: string | null }[] }
 interface Feedback { average: number | null; count: number; reviews: { id: string; rating: number; comment: string | null; reply: string | null; at: string; table: number | null; guest: string | null }[] }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
-export function Guests({ customers, feedback, q, canReply }: { customers: Customers | null; feedback: Feedback; q: string; canReply: boolean }) {
-  const [tab, setTab] = useState<"reviews" | "customers">(q ? "customers" : "reviews");
+export function Guests({ feedback, canReply }: { feedback: Feedback; canReply: boolean }) {
   return (
     <>
-      <PageHeader title="Guests & reviews" sub={`${feedback.average ? `${feedback.average} ★ from ${feedback.count} rating${feedback.count === 1 ? "" : "s"}` : "No ratings yet"}${customers ? ` · ${customers.total} guests, ${customers.repeat} came back` : ""}`} />
-      {customers && <div className="mb-5"><Segmented value={tab} onChange={setTab} options={[{ value: "reviews", label: "Reviews" }, { value: "customers", label: "Customers" }]} /></div>}
-
-      {tab === "reviews" && (
-        feedback.reviews.length ? (
-          <ul className="space-y-3">{feedback.reviews.map((r) => <Review key={r.id} review={r} canReply={canReply} />)}</ul>
-        ) : (
-          <Empty icon={<MessageSquareText />} title="No reviews yet" sub="Guests can rate their visit from the table menu after ordering." />
-        )
-      )}
-
-      {tab === "customers" && customers && (
-        <>
-          <form action="/dashboard/guests" className="mb-4 flex gap-2">
-            <input name="q" defaultValue={q} placeholder="Search by name or mobile" aria-label="Search customers" className={`${inputCls} max-w-sm`} />
-            <Button type="submit" variant="secondary">Search</Button>
-          </form>
-          {customers.customers.length ? (
-            <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
-              <table className="w-full min-w-[520px] text-sm">
-                <thead><tr className="border-b text-left text-xs tracking-wide text-ink-500 uppercase"><th className="p-3">Guest</th><th className="p-3">Mobile</th><th className="p-3 text-right">Visits</th><th className="p-3 text-right">Points</th><th className="p-3 text-right">Last visit</th></tr></thead>
-                <tbody>
-                  {customers.customers.map((c) => (
-                    <tr key={c.id} className="border-b last:border-0">
-                      <td className="p-3 font-semibold">{c.name ?? "—"}</td><td className="p-3 tabular-nums">{c.phone}</td>
-                      <td className="p-3 text-right tabular-nums">{c.visits}</td><td className="p-3 text-right tabular-nums">{c.points}</td>
-                      <td className="p-3 text-right">{c.lastVisitAt ? day(c.lastVisitAt) : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <Empty icon={<Users />} title={q ? "No match" : "No customers yet"} sub="Guests appear here when a mobile number is added to their order or bill." />
-          )}
-        </>
+      <PageHeader title="Reviews" sub={feedback.average ? `${feedback.average} ★ from ${feedback.count} rating${feedback.count === 1 ? "" : "s"}` : "No ratings yet"} />
+      {feedback.reviews.length ? (
+        <ul className="space-y-3">{feedback.reviews.map((r) => <Review key={r.id} review={r} canReply={canReply} />)}</ul>
+      ) : (
+        <Empty icon={<MessageSquareText />} title="No reviews yet" sub="Guests can rate their visit from the table menu after ordering." />
       )}
     </>
   );

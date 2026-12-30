@@ -36,7 +36,7 @@ export function DashboardShell({ items, cafeName, children }: { items: NavItem[]
   if (bare) return <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">{children}</main>;
 
   return (
-    <div className={cn("mx-auto grid max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:py-8", collapsed ? "lg:grid-cols-[56px_1fr]" : "lg:grid-cols-[230px_1fr]")}>
+    <div className={cn("mx-auto grid max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:py-8 print:block print:max-w-none print:p-0", collapsed ? "lg:grid-cols-[56px_1fr]" : "lg:grid-cols-[230px_1fr]")}>
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start print:hidden">
         {cafeName && !collapsed && <p className="mb-3 hidden truncate px-3 font-serif text-lg font-semibold lg:block">{cafeName}</p>}
         <button onClick={() => setPalette(true)} className={cn("mb-3 hidden h-10 w-full items-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground hover:bg-cream-200 lg:flex", collapsed ? "justify-center" : "px-3")} aria-label="Search and jump (Ctrl+K)">

@@ -20,11 +20,11 @@ const LABELS: Record<string, string> = {
   "billing.collect": "Bills and payments", "billing.discount": "Give discounts", "reports.view": "All reports", "reports.own_shift": "Own shift report",
   "customers.view": "See customers", "feedback.reply": "Reply to reviews", "support.tickets": "Contact support",
 };
-const PRESETS = [{ value: "WAITER", label: "Waiter" }, { value: "CASHIER", label: "Cashier" }, { value: "KITCHEN", label: "Kitchen" }, { value: "CUSTOM", label: "Custom" }] as const;
-type Preset = (typeof PRESETS)[number]["value"];
+const ROLES = [{ value: "CUSTOM", label: "Staff" }, { value: "KITCHEN", label: "Kitchen" }, { value: "WAITER", label: "Waiter" }, { value: "CASHIER", label: "Cashier" }, { value: "MANAGER", label: "Manager" }] as const;
+type RoleChoice = (typeof ROLES)[number]["value"];
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-const title = (p: Person) => (p.role === "STAFF" ? PRESETS.find((x) => x.value === p.preset)?.label ?? "Staff" : p.role[0] + p.role.slice(1).toLowerCase());
+const title = (p: Person) => (p.role === "STAFF" ? ROLES.find((x) => x.value === p.preset)?.label ?? "Staff" : p.role[0] + p.role.slice(1).toLowerCase());
 
 interface Starter { userId: string; label: string; email: string; password: string }
 
@@ -49,7 +49,7 @@ export function StaffManager({ staff, shifts, activity, starters, me, grantable 
       {tab === "people" && starters.length > 0 && (
         <section className="mb-5 rounded-2xl border border-gold-200 bg-gold-50/60 p-5" aria-label="Starter logins">
           <h2 className="font-serif text-lg font-semibold">Your starter logins</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Every café starts with an owner, a kitchen and a cashier login. Hand these two to your team, then change them with the pencil button so only you know them. This box goes away once you do.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Share these, then change them with the pencil button.</p>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {starters.map((s) => (
               <li key={s.userId} className="rounded-xl border bg-card p-3 text-sm">
@@ -145,8 +145,7 @@ ${s.password}`).then(() => toast("ok", "Copied"))}><Copy /> Copy</Button>
 function StaffForm({ person, me, grantable, onClose, onSaved }: { person: Person | null; me: { role: string }; grantable: string[]; onClose: () => void; onSaved: (created?: { email: string; password: string }) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [role, setRole] = useState<"STAFF" | "MANAGER">(person?.role === "MANAGER" ? "MANAGER" : "STAFF");
-  const [preset, setPreset] = useState<Preset>((person?.preset as Preset) ?? "WAITER");
+  const [choice, setChoice] = useState<RoleChoice>(person ? (person.role === "MANAGER" ? "MANAGER" : (person.preset as RoleChoice)) : "WAITER");
   const [perms, setPerms] = useState<string[]>(person?.permissions ?? ["orders.view"]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -154,14 +153,14 @@ function StaffForm({ person, me, grantable, onClose, onSaved }: { person: Person
     const f = new FormData(e.currentTarget);
     setBusy(true);
     try {
-      const access = { role, preset, permissions: preset === "CUSTOM" ? perms : [] };
+      const access = choice === "MANAGER" ? { role: "MANAGER" } : { role: "STAFF", preset: choice, permissions: choice === "CUSTOM" ? perms : [] };
       if (person) {
         const email = String(f.get("email") ?? "").trim().toLowerCase();
         const password = String(f.get("password") ?? "");
         await api(`/api/v1/staff/${person.id}`, { method: "PATCH", json: { name: f.get("name"), ...(email && email !== person.email ? { email } : {}), ...(password ? { password } : {}), ...access } });
         onSaved();
       } else {
-        const r = await api<{ email: string; tempPassword: string }>("/api/v1/staff", { json: { name: f.get("name"), email: f.get("email"), phone: f.get("phone") || undefined, ...access } });
+        const r = await api<{ email: string; tempPassword: string }>("/api/v1/staff", { json: { name: f.get("name"), email: f.get("email"), phone: f.get("phone") || undefined, password: f.get("password") || undefined, ...access } });
         onSaved({ email: r.email, password: r.tempPassword });
       }
     } catch (err) { toast("err", (err as Error).message); setBusy(false); }
@@ -181,28 +180,24 @@ function StaffForm({ person, me, grantable, onClose, onSaved }: { person: Person
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Email (their sign-in)"><input name="email" type="email" required className={inputCls} /></Field>
             <Field label="Mobile (optional)"><input name="phone" inputMode="tel" className={inputCls} /></Field>
+            <Field label="Password (optional)" hint="At least 8 characters. Leave empty and one is made for you." className="sm:col-span-2"><input name="password" type="text" autoComplete="off" minLength={8} className={inputCls} /></Field>
           </div>
         )}
-        {me.role === "OWNER" && (
-          <Field label="Role" hint="Managers can do everything except café settings and payment keys.">
-            <Select value={role} onChange={(e) => setRole(e.target.value as "STAFF" | "MANAGER")}><option value="STAFF">Staff</option><option value="MANAGER">Manager</option></Select>
-          </Field>
-        )}
-        {role === "STAFF" && (
-          <>
-            <div><p className="mb-1.5 text-sm font-semibold text-ink-700">Job</p><Segmented value={preset} onChange={setPreset} options={[...PRESETS]} /></div>
-            {preset === "CUSTOM" && (
-              <fieldset className="grid gap-2 sm:grid-cols-2">
-                <legend className="sr-only">Permissions</legend>
-                {grantable.map((p) => (
-                  <label key={p} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-                    <input type="checkbox" className="size-4 accent-cherry-600" checked={perms.includes(p)} onChange={(e) => setPerms((s) => (e.target.checked ? [...s, p] : s.filter((x) => x !== p)))} />
-                    {LABELS[p] ?? p}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-          </>
+        <Field label="Role" hint={choice === "MANAGER" ? "Managers can do everything except café settings and payment keys." : choice === "CUSTOM" ? "Tick what this person may do." : undefined}>
+          <Select value={choice} onChange={(e) => setChoice(e.target.value as RoleChoice)}>
+            {ROLES.filter((r) => r.value !== "MANAGER" || me.role === "OWNER").map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </Select>
+        </Field>
+        {choice === "CUSTOM" && (
+          <fieldset className="grid gap-2 sm:grid-cols-2">
+            <legend className="sr-only">Permissions</legend>
+            {grantable.map((p) => (
+              <label key={p} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                <input type="checkbox" className="size-4 accent-cherry-600" checked={perms.includes(p)} onChange={(e) => setPerms((s) => (e.target.checked ? [...s, p] : s.filter((x) => x !== p)))} />
+                {LABELS[p] ?? p}
+              </label>
+            ))}
+          </fieldset>
         )}
         <Button type="submit" className="w-full" disabled={busy}>{person ? "Save changes" : "Create login"}</Button>
       </form>

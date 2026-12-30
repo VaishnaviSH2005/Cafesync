@@ -13,11 +13,12 @@ import { newKey } from "@/lib/new-key";
 import { cn } from "@/lib/utils";
 
 interface Screen {
+  review: { required: boolean; automatic: boolean; share: { phone: string; text: string } | null };
   session: { id: string; status: string; table: { id: string; name: string } };
   items: { id: string; orderId: string; orderNo: number; name: string; detail: string; qty: number; lineTotalPaise: number }[];
   pendingOrders: number;
   totals: ReturnType<typeof computeBill>;
-  options: { discountType: "NONE" | "PERCENT" | "FLAT"; discountValue: number; couponCode: string; serviceChargeWaived: boolean; tipPaise: number; customerName: string; customerPhone: string };
+  options: { discountType: "NONE" | "PERCENT" | "FLAT"; discountValue: number; offer: string; couponCode: string; serviceChargeWaived: boolean; tipPaise: number; customerName: string; customerPhone: string };
   serviceChargeBps: number;
   upiId: string;
   bill: { id: string; billNo: number; status: string; totalPaise: number; paidPaise: number; receipt: string; payments: { id: string; mode: string; amountPaise: number }[] } | null;
@@ -32,7 +33,7 @@ const rupees = (p: number) => (p ? String(p / 100) : "");
 const toPaise = (s: string) => Math.max(0, Math.round((Number(s) || 0) * 100));
 
 function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
-  const { session, items, totals, options, bill } = screen;
+  const { session, items, totals, options, bill, review } = screen;
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,7 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
 
   const pay = () => run(async () => {
     const value = amount ? toPaise(amount) : due;
-    await api(`/api/v1/billing/bills/${bill!.id}/payments`, { json: { mode, amountPaise: value, idempotencyKey: payKey.current } });
+    await api(`/api/v1/billing/bills/${bill!.id}/payments`, { json: { mode, amountPaise: value, idempotencyKey: payKey.current, ...(review.required && phone.trim() ? { customerPhone: phone.trim() } : {}) } });
     setAmount(""); setTendered("");
   }, "Payment recorded");
 
@@ -92,6 +93,8 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
     const to = phone.trim().length === 10 ? `91${phone.trim()}` : "";
     window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
+
+  const sendReview = () => window.open(`https://wa.me/${review.share!.phone.replace(/\D/g, "")}?text=${encodeURIComponent(review.share!.text)}`, "_blank", "noopener");
 
   const change = mode === "CASH" && tendered ? toPaise(tendered) - (amount ? toPaise(amount) : due) : 0;
 
@@ -125,7 +128,7 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
                     <span className="w-8 font-bold">{i.qty}×</span>
                     <span className="min-w-0 flex-1">{i.name}<span className="block text-xs text-muted-foreground">#{i.orderNo}{i.detail ? ` · ${i.detail}` : ""}</span></span>
                     <span className="font-semibold">{formatINR(i.lineTotalPaise)}</span>
-                    {!paid && can.cancel && <button aria-label={`Remove ${i.name}`} disabled={busy} className="rounded-lg p-2 text-ink-400 hover:bg-cherry-50 hover:text-destructive" onClick={() => removeItem(i)}><Trash2 className="size-4" /></button>}
+                    {!paid && can.cancel && <button aria-label={`Remove ${i.name}`} disabled={busy} className="tap rounded-lg p-2 text-ink-400 hover:bg-cherry-50 hover:text-destructive" onClick={() => removeItem(i)}><Trash2 className="size-4" /></button>}
                   </li>
                 ))}
               </ul>
@@ -147,7 +150,7 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
                 <Field label="Coupon code"><input className={cn(inputCls, "uppercase")} value={coupon} onChange={(e) => { setCoupon(e.target.value); if (e.target.value) { setDiscountType("NONE"); setDiscount(""); } }} maxLength={24} /></Field>
                 <Field label="Tip (₹)"><input className={inputCls} inputMode="decimal" value={tip} onChange={(e) => setTip(e.target.value)} /></Field>
                 <Field label="Guest name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></Field>
-                <Field label="Guest mobile" hint="Saves visit history and loyalty points"><input className={inputCls} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={10} /></Field>
+                <Field label="Guest mobile" hint={review.required ? "Required: the review link goes to this number" : "Saves visit history and loyalty points"}><input className={inputCls} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={10} /></Field>
                 {screen.serviceChargeBps > 0 && (
                   <div className="flex items-center justify-between gap-3 self-end rounded-lg border px-3 py-2.5">
                     <span className="text-sm font-semibold">Service charge {screen.serviceChargeBps / 100}%<span className="block text-xs font-normal text-muted-foreground">Optional — remove if the guest asks</span></span>
@@ -164,7 +167,7 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
           <section className="rounded-2xl border bg-card p-5 shadow-card">
             <dl className="space-y-1.5 text-sm">
               <Line label="Subtotal" value={totals.subtotalPaise} />
-              {totals.discountPaise > 0 && <Line label="Discount" value={-totals.discountPaise} />}
+              {totals.discountPaise > 0 && <Line label={options.offer ? `Offer: ${options.offer}` : "Discount"} value={-totals.discountPaise} />}
               {totals.serviceChargePaise > 0 && <Line label="Service charge" value={totals.serviceChargePaise} />}
               <Line label="CGST" value={totals.cgstPaise} />
               <Line label="SGST" value={totals.sgstPaise} />
@@ -182,8 +185,15 @@ function Inner({ screen, qr, scanner, freeTables, others, can }: Props) {
             )}
           </section>
 
+          {paid && review.share && (
+            <div className="rounded-2xl border bg-card p-4 text-center">
+              <Button variant="outline" className="w-full" onClick={sendReview}><Share2 /> Send review link on WhatsApp</Button>
+              {review.automatic && <p className="mt-2 text-xs text-muted-foreground">It is also sent automatically.</p>}
+            </div>
+          )}
+
           {paid ? (
-            <p className="flex items-center justify-center gap-2 rounded-2xl border border-green-300 bg-green-50 p-5 font-semibold text-green-800"><CheckCircle2 /> Paid. The table is free.</p>
+            <p className="flex items-center justify-center gap-2 rounded-2xl border border-green-300 bg-green-50 p-5 font-semibold text-green-800"><CheckCircle2 /> {session.status === "CLOSED" ? "Paid. The table is free." : "Paid. Sent to the kitchen."}</p>
           ) : bill ? (
             <section className="rounded-2xl border-2 border-cherry-200 bg-card p-5 shadow-card">
               <p className="mb-3 flex justify-between text-lg font-bold"><span>Due</span><span>{formatINR(due)}</span></p>

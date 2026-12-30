@@ -43,11 +43,11 @@ async function target(by: Manager, id: string) {
 
 const taken = (e: unknown) => /Unique constraint|P2002|23505/.test(`${(e as Error).message} ${(e as { code?: string }).code}`);
 
-/** Create a login. The temporary password is returned once for the owner to hand over. */
+/** Create a login. The password (theirs, or a made-up one) is returned once for the owner to hand over. */
 export async function createStaff(input: StaffInput, by: Manager) {
   await assertWithinPlan("staff");
   const permissions = resolvePermissions(by, input.role, input.preset, input.permissions);
-  const password = generateTempPassword();
+  const password = input.password ?? generateTempPassword();
   try {
     const user = await db.user.create({
       data: {

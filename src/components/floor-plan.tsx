@@ -52,7 +52,7 @@ const STATE_STYLE = {
 } as const;
 
 export function FloorPlan({
-  tables, mode, selectedId, onSelect, onMove, onMoveEnd, className, children, hint,
+  tables, mode, selectedId, onSelect, onMove, onMoveEnd, className, children, hint, floors, floor, onFloor,
 }: {
   tables: PlanTable[];
   mode: "edit" | "view";
@@ -63,6 +63,10 @@ export function FloorPlan({
   className?: string;
   children?: ReactNode;
   hint?: string;
+  /** Floors or areas, in order. Left out, they are read from the tables. "" is the main floor (no area). */
+  floors?: string[];
+  floor?: string;
+  onFloor?: (floor: string) => void;
 }) {
   const plan = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
@@ -73,13 +77,30 @@ export function FloorPlan({
     return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
   }, []);
 
-  const placed = tables.filter((t) => t.posX != null && t.posY != null);
+  // Each floor gets its own drawing, so a terrace and a ground floor never sit on top of each other.
+  const list = floors ?? [...new Set(tables.map((t) => t.zone ?? ""))].sort();
+  const [own, setOwn] = useState<string | null>(null);
+  const wanted = floor ?? own;
+  const current = wanted != null && list.includes(wanted) ? wanted : (list[0] ?? "");
+  const pick = (f: string) => { setOwn(f); onFloor?.(f); onSelect?.(null); };
+  const placed = tables.filter((t) => t.posX != null && t.posY != null && (list.length < 2 || (t.zone ?? "") === current));
   const hovered = placed.find((t) => t.id === hover);
 
   return (
+    <div>
+      {list.length > 1 && (
+        <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto" role="tablist" aria-label="Floors and areas">
+          {list.map((f) => (
+            <button key={f} type="button" role="tab" aria-selected={f === current} onClick={() => pick(f)}
+              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold", f === current ? "border-cherry-600 bg-cherry-600 text-white" : "bg-card")}>
+              {f || "Main floor"} · {tables.filter((t) => (t.zone ?? "") === f).length}
+            </button>
+          ))}
+        </div>
+      )}
     <div
       ref={plan}
-      className={cn("relative aspect-[16/10] w-full touch-none overflow-hidden rounded-2xl border-2 border-cream-300 select-none", className)}
+      className={cn("relative aspect-[16/10] w-full touch-manipulation overflow-hidden rounded-2xl border-2 border-cream-300 select-none", className)}
       style={{
         backgroundColor: "#f6ecd9",
         backgroundImage: "linear-gradient(rgba(155,27,48,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(155,27,48,.05) 1px, transparent 1px), radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.55), transparent 70%)",
@@ -95,10 +116,15 @@ export function FloorPlan({
       }}
       onPointerUp={() => { if (drag.current) { drag.current = null; onMoveEnd?.(); } }}
       onPointerLeave={() => { if (drag.current) { drag.current = null; onMoveEnd?.(); } }}
+      onPointerCancel={() => { if (drag.current) { drag.current = null; onMoveEnd?.(); } }}
     >
       {/* Room furniture: entrance + counter, so the plan reads like a real café */}
-      <div className="pointer-events-none absolute right-[6%] bottom-0 left-[6%] flex h-[5%] items-center justify-center rounded-t-lg bg-cherry-700/10 text-[10px] font-bold tracking-[.2em] text-cherry-800/60 uppercase">Entrance</div>
-      <div className="pointer-events-none absolute top-[3%] left-[3%] flex h-[9%] w-[22%] items-center justify-center rounded-lg bg-ink-900/10 text-[10px] font-bold tracking-[.2em] text-ink-500/70 uppercase">Counter</div>
+      {current === (list[0] ?? "") && (
+        <>
+          <div className="pointer-events-none absolute right-[6%] bottom-0 left-[6%] flex h-[5%] items-center justify-center rounded-t-lg bg-cherry-700/10 text-[10px] font-bold tracking-[.2em] text-cherry-800/60 uppercase">Entrance</div>
+          <div className="pointer-events-none absolute top-[3%] left-[3%] flex h-[9%] w-[22%] items-center justify-center rounded-lg bg-ink-900/10 text-[10px] font-bold tracking-[.2em] text-ink-500/70 uppercase">Counter</div>
+        </>
+      )}
       {children}
 
       {placed.map((t) => {
@@ -113,7 +139,7 @@ export function FloorPlan({
             aria-label={`${tableName(t)}, seats ${t.capacity}${t.state === "booked" ? ", already booked" : t.state === "too_small" ? ", too small for your group" : ""}`}
             aria-pressed={selected}
             disabled={mode === "view" && !interactive}
-            className={cn("absolute -translate-x-1/2 -translate-y-1/2 outline-none", mode === "edit" ? "cursor-grab active:cursor-grabbing" : interactive ? "cursor-pointer" : "cursor-not-allowed")}
+            className={cn("absolute -translate-x-1/2 -translate-y-1/2 outline-none pointer-coarse:after:absolute pointer-coarse:after:-inset-2", mode === "edit" ? "touch-none cursor-grab active:cursor-grabbing" : interactive ? "cursor-pointer" : "cursor-not-allowed")}
             style={{ left: `${t.posX}%`, top: `${t.posY}%`, width: `${w}%`, height: `${h}%`, zIndex: selected || hover === t.id ? 20 : 1 }}
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: selected ? 1.08 : 1, opacity: 1 }}
@@ -172,6 +198,7 @@ export function FloorPlan({
       </AnimatePresence>
 
       {hint && placed.length === 0 && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-medium text-ink-400">{hint}</div>}
+    </div>
     </div>
   );
 }

@@ -37,7 +37,7 @@ export async function sendOtp(rawPhone: string, ip: string, purpose: Purpose = "
     channel: "SMS",
     template: "otp",
     to: phone,
-    body: `${code} is your CafeOS verification code. It expires in 5 minutes. Do not share it.`,
+    body: `${code} is your CafeSync verification code. It expires in 5 minutes. Do not share it.`,
   });
   return { phone, expiresInSec: TTL_MS / 1000, ...(echoOtp() ? { devCode: code } : {}) };
 }

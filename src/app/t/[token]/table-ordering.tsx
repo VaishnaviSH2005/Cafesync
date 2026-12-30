@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { inputCls, Modal } from "@/components/ui/kit";
 import { api } from "@/lib/api-client";
 import { formatINR } from "@/lib/money";
+import { offerSaving } from "@/lib/offers";
 import { newKey } from "@/lib/new-key";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/order-rules";
@@ -18,9 +19,10 @@ import { suggest } from "@/lib/pairings";
 import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/core";
 import { BillPanel, SettledCard, type Settled } from "./bill-panel";
+import { CartOffers, type GuestOffer } from "./cart-offers";
 
 interface Visit { visitId: string | null; orders: OrderView[]; totalPaise: number; requests: string[] }
-interface Ordering { enabled: boolean; autoAccept: boolean; requirePhone: boolean; minOrderPaise: number; needsLocation: boolean }
+interface Ordering { enabled: boolean; autoAccept: boolean; requirePhone: boolean; review?: boolean; payFirst?: boolean; minOrderPaise: number; needsLocation: boolean; pausedMessage?: string }
 const STEPS: { status: OrderStatus; label: string }[] = [{ status: "NEW", label: "Received" }, { status: "PREPARING", label: "Preparing" }, { status: "READY", label: "Ready" }, { status: "SERVED", label: "Served" }];
 
 const locate = () =>
@@ -29,7 +31,8 @@ const locate = () =>
     navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject, { enableHighAccuracy: true, timeout: 10_000 });
   });
 
-export function TableOrdering({ token, menu, ordering, pairings }: { token: string; menu: PublicMenuCategory[]; ordering: Ordering; pairings: Record<string, string[]> }) {
+export function TableOrdering({ token, menu, ordering, pairings, offers, googleReview }: { token: string; menu: PublicMenuCategory[]; ordering: Ordering; pairings: Record<string, string[]>; offers: GuestOffer[]; googleReview: string | null }) {
+  const [applied, setApplied] = useState(false); // the guest tapped "Apply now"
   const storeKey = `cafeos-cart-${token}`;
   const visitKey = `cafeos-visit-${token}`;
   const t = useT();
@@ -116,7 +119,7 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
       });
       if (phone.trim()) localStorage.setItem("cafeos-phone", phone.trim());
       setCart([]); setNote(""); setOpen(false); attempt.current = newKey();
-      setFlash(t(ordering.autoAccept ? "Order sent to the kitchen!" : "Order sent — waiting for the café to confirm."));
+      setFlash(t(ordering.payFirst ? "Pay at the counter to start your order." : ordering.autoAccept ? "Order sent to the kitchen!" : "Order sent — waiting for the café to confirm."));
       setTimeout(() => setFlash(""), 5000);
       await refresh();
       document.getElementById("your-orders")?.scrollIntoView({ behavior: "smooth" });
@@ -129,7 +132,18 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
     catch (e) { setFlash((e as Error).message); }
   };
 
+  // The stepper's "−" takes one off the most recently added version of that dish.
+  const removeOne = (item: PublicMenuItem) => {
+    const line = cart.findLast((l) => l.itemId === item.id);
+    if (line) setQty(line.key, line.qty - 1);
+  };
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
   const hasOrders = (visit?.orders.length ?? 0) > 0;
+  // Offers count against the whole table's bill: what is already ordered plus what is in the cart.
+  const tablePaise = (visit?.totalPaise ?? 0) + cartTotal(cart);
+  const { offer, savingPaise } = offerSaving(offers, tablePaise);
+  const ordered = offerSaving(offers, visit?.totalPaise ?? 0);
   const allItems = menu.flatMap((c) => c.items);
   const suggestions = suggest(pairings, cart.map((l) => l.itemId)).map((id) => allItems.find((i) => i.id === id)).filter((i): i is PublicMenuItem => !!i?.isAvailable);
   const billVersion = visit ? `${visit.visitId}:${visit.orders.map((o) => `${o.status}${o.subtotalPaise}`).join()}` : "";
@@ -137,7 +151,7 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
   // The café wants a mobile number first: nothing else shows until the guest has given one.
   if (ordering.requirePhone && !known) {
     // Wait for the saved number to be read first, so returning guests don't see the form flash up.
-    return loaded ? <PhoneGate initial={phone} onDone={(p) => { localStorage.setItem("cafeos-phone", p); setPhone(p); setKnown(true); }} /> : null;
+    return loaded ? <PhoneGate review={ordering.review} initial={phone} onDone={(p) => { localStorage.setItem("cafeos-phone", p); setPhone(p); setKnown(true); }} /> : null;
   }
 
   return (
@@ -147,18 +161,18 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
       </AnimatePresence>
 
       {!ordering.enabled && (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("This café isn't taking orders from tables right now — please ask a member of staff. You can still browse the menu.")}</p>
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{ordering.pausedMessage || t("This café isn't taking orders from tables right now — please ask a member of staff. You can still browse the menu.")}</p>
       )}
 
-      {settled && <SettledCard token={token} visit={settled} onNewOrder={startAgain} />}
+      {settled && <SettledCard token={token} visit={settled} onNewOrder={startAgain} googleReview={googleReview} />}
 
       {hasOrders && (
         <section id="your-orders" className="scroll-mt-4">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <h2 className="font-serif text-2xl font-semibold">{t("Your orders")}</h2>
-            <p className="text-sm text-muted-foreground">{t("Running total")} <b className="text-foreground">{formatINR(visit!.totalPaise)}</b></p>
+            <p className="text-sm text-muted-foreground">{t("Running total")} <b className="text-foreground">{formatINR(visit!.totalPaise - ordered.savingPaise)}</b>{ordered.savingPaise > 0 && <span className="ml-1 font-semibold text-green-700">({ordered.offer!.title}: −{formatINR(ordered.savingPaise)})</span>}</p>
           </div>
-          <ul className="space-y-3">{visit!.orders.map((o) => <OrderCard key={o.id} o={o} />)}</ul>
+          <ul className="space-y-3">{visit!.orders.map((o) => <OrderCard key={o.id} o={o} payFirst={ordering.payFirst} />)}</ul>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="outline" onClick={() => service("CALL_WAITER")} disabled={visit!.requests.includes("CALL_WAITER")}><BellRing /> {t(visit!.requests.includes("CALL_WAITER") ? "Waiter called" : "Call waiter")}</Button>
             <Button variant="outline" onClick={() => service("REQUEST_BILL")} disabled={visit!.requests.includes("REQUEST_BILL")}><Receipt /> {t(visit!.requests.includes("REQUEST_BILL") ? "Bill requested" : "Request bill")}</Button>
@@ -167,26 +181,32 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
         </section>
       )}
 
-      <section>
+      <section id="menu" className="scroll-mt-2">
         <h2 className="mb-3 font-serif text-2xl font-semibold">{t(ordering.enabled ? "Order from the menu" : "Menu")}</h2>
-        <MenuView menu={menu} onAdd={ordering.enabled ? quickAdd : undefined} inCart={inCart} />
+        <MenuView app menu={menu} onAdd={ordering.enabled ? quickAdd : undefined} onRemove={removeOne} inCart={inCart} />
       </section>
-
-      {!hasOrders && ordering.enabled && (
-        <div className="flex justify-center">
-          <Button variant="ghost" size="sm" onClick={() => service("CALL_WAITER")}><BellRing /> {t("Call a waiter")}</Button>
-        </div>
-      )}
 
       <AnimatePresence>
         {cart.length > 0 && (
           <motion.button initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} onClick={() => setOpen(true)}
-            className="fixed inset-x-4 bottom-4 z-30 mx-auto flex h-14 max-w-xl items-center justify-between rounded-2xl bg-cherry-600 px-5 font-semibold text-white shadow-2xl hover:bg-cherry-700">
+            className="fixed inset-x-4 bottom-[4.5rem] z-30 mx-auto flex h-14 max-w-xl items-center justify-between rounded-2xl bg-cherry-600 px-5 font-semibold text-white shadow-2xl hover:bg-cherry-700">
             <span className="flex items-center gap-2"><ShoppingBag className="size-5" /> {t("View order")} · {cartCount(cart)}</span>
             <span>{formatINR(cartTotal(cart))}</span>
           </motion.button>
         )}
       </AnimatePresence>
+
+      {/* App-style bottom bar */}
+      <nav aria-label={t("Menu")} className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-3 text-xs font-bold">
+          <button type="button" onClick={() => goTo("menu")} className="flex flex-col items-center justify-center gap-1"><UtensilsCrossed className="size-5" />{t("Menu")}</button>
+          <button type="button" onClick={() => goTo("your-orders")} disabled={!hasOrders} className="relative flex flex-col items-center justify-center gap-1 disabled:opacity-40">
+            <Receipt className="size-5" />{t("Orders")}
+            {hasOrders && <span className="absolute top-2 left-1/2 ml-2 rounded-full bg-cherry-600 px-1.5 text-[10px] text-white">{visit!.orders.length}</span>}
+          </button>
+          <button type="button" onClick={() => service("CALL_WAITER")} disabled={visit?.requests.includes("CALL_WAITER")} className="flex flex-col items-center justify-center gap-1 disabled:opacity-40"><BellRing className="size-5" />{t("Waiter")}</button>
+        </div>
+      </nav>
 
       <ItemCustomizer item={picking} onClose={() => setPicking(null)} onAdd={(l) => edit(addLine(cart, l))} />
 
@@ -202,9 +222,9 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
                   <p className="mt-1 text-sm font-semibold text-cherry-700">{formatINR(l.unitPaise * l.qty)}</p>
                 </div>
                 <div className="inline-flex h-9 items-center rounded-lg border">
-                  <button aria-label={`Less ${l.name}`} className="px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty - 1)}>{l.qty === 1 ? <Trash2 className="size-4 text-destructive" /> : <Minus className="size-4" />}</button>
+                  <button aria-label={`Less ${l.name}`} className="tap px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty - 1)}>{l.qty === 1 ? <Trash2 className="size-4 text-destructive" /> : <Minus className="size-4" />}</button>
                   <span className="w-7 text-center font-bold">{l.qty}</span>
-                  <button aria-label={`More ${l.name}`} className="px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty + 1)}><Plus className="size-4" /></button>
+                  <button aria-label={`More ${l.name}`} className="tap px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty + 1)}><Plus className="size-4" /></button>
                 </div>
               </li>
             ))}
@@ -225,7 +245,14 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
           <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} inputMode="tel" autoComplete="tel" required={ordering.requirePhone}
             placeholder={t(ordering.requirePhone ? "Mobile number" : "Mobile number (optional)")} aria-label={t("Mobile number")} />
           <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={t("Note for the kitchen (optional)")} aria-label={t("Note for the kitchen (optional)")} />
-          <div className="flex items-center justify-between border-t pt-3 text-lg font-bold"><span>{t("Total")}</span><span>{formatINR(cartTotal(cart))}</span></div>
+          <CartOffers offers={offers} bestId={offer?.id} subtotalPaise={tablePaise} applied={applied} onApply={() => setApplied(true)} />
+          {applied && savingPaise > 0 && (
+            <dl className="space-y-1 border-t pt-3 text-sm">
+              <div className="flex justify-between"><dt>{t(hasOrders ? "Table total with this order" : "Items")}</dt><dd>{formatINR(tablePaise)}</dd></div>
+              <div className="flex justify-between font-semibold text-green-700"><dt>{offer!.title}</dt><dd>−{formatINR(savingPaise)}</dd></div>
+            </dl>
+          )}
+          <div className="flex items-center justify-between border-t pt-3 text-lg font-bold"><span>{t("Total")}</span><span>{formatINR(applied && savingPaise > 0 ? tablePaise - savingPaise : cartTotal(cart))}</span></div>
           <p className="-mt-2 text-xs text-muted-foreground">{t("Taxes are added to the final bill. You pay at the end of your visit.")}</p>
           {err && <p role="alert" className="rounded-lg bg-cherry-50 px-4 py-2.5 text-sm font-medium text-cherry-800">{err}</p>}
           <Button size="lg" className="w-full" onClick={place} disabled={busy || cart.length === 0 || (ordering.requirePhone && !phone.trim())}>{busy ? <Loader2 className="animate-spin" /> : <Check />} {t("Place order")}</Button>
@@ -236,7 +263,7 @@ export function TableOrdering({ token, menu, ordering, pairings }: { token: stri
 }
 
 /** Shown right after the scan when the café asks every guest for a mobile number. */
-function PhoneGate({ initial, onDone }: { initial: string; onDone: (phone: string) => void }) {
+function PhoneGate({ review, initial, onDone }: { review?: boolean; initial: string; onDone: (phone: string) => void }) {
   const t = useT();
   const [value, setValue] = useState(initial);
   const [err, setErr] = useState("");
@@ -249,7 +276,7 @@ function PhoneGate({ initial, onDone }: { initial: string; onDone: (phone: strin
     <form onSubmit={submit} className="mx-auto max-w-md rounded-2xl border bg-card p-6 text-center shadow-card">
       <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-cherry-50 text-cherry-700"><Phone className="size-6" /></span>
       <h2 className="mt-3 font-serif text-2xl font-semibold">{t("Enter your mobile number")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("This café asks for your number before you order, so they can reach you about your order.")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("This café asks for your number before you order, so they can reach you about your order.")}{review && ` ${t("After you pay, they will send a review link on WhatsApp.")}`}</p>
       <input className={cn(inputCls, "mt-4 text-center text-lg tracking-wide")} value={value} onChange={(e) => { setValue(e.target.value); setErr(""); }} maxLength={15} inputMode="tel" autoComplete="tel" autoFocus
         placeholder="98xxxxxxxx" aria-label={t("Mobile number")} aria-invalid={!!err} />
       {err && <p role="alert" className="mt-2 text-sm font-medium text-cherry-800">{err}</p>}
@@ -258,7 +285,7 @@ function PhoneGate({ initial, onDone }: { initial: string; onDone: (phone: strin
   );
 }
 
-function OrderCard({ o }: { o: OrderView }) {
+function OrderCard({ o, payFirst }: { o: OrderView; payFirst?: boolean }) {
   const t = useT();
   const cancelled = o.status === "CANCELLED";
   const pending = o.status === "PENDING_CONFIRMATION";
@@ -284,7 +311,7 @@ function OrderCard({ o }: { o: OrderView }) {
           ))}
         </ol>
       )}
-      {pending && <p className="my-3 text-sm text-muted-foreground">{t("The café will confirm your order shortly.")}</p>}
+      {pending && <p className="my-3 text-sm text-muted-foreground">{t(payFirst ? "Pay at the counter to start your order." : "The café will confirm your order shortly.")}</p>}
       {cancelled && <p className="my-3 flex items-center gap-1.5 text-sm text-muted-foreground"><X className="size-4" /> {o.cancelReason || t("This order was cancelled.")}</p>}
       <ul className="space-y-1 text-sm">
         {o.items.map((i) => (

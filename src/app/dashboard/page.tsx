@@ -1,13 +1,14 @@
 import { CalendarCheck, Check, Circle, Clock, ExternalLink, FileSearch, LayoutGrid, PartyPopper, UtensilsCrossed, XCircle, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ShiftCard } from "@/components/dashboard/shift-card";
 import { Today } from "@/components/dashboard/today";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { db } from "@/server/db/client";
 import { runWithTenant } from "@/server/db/context";
-import { requirePage } from "@/server/auth/page-guard";
+import { homeFor, requirePage } from "@/server/auth/page-guard";
 import { activeAnnouncements } from "@/server/owner/care";
 import { getOverview } from "@/server/owner/overview";
 import { currentSubscription } from "@/server/owner/plan";
@@ -98,6 +99,27 @@ export default async function DashboardHome() {
   }
 
   const can = (perm: Parameters<typeof p.permissions.has>[0]) => p.permissions.has(perm);
+  if (homeFor(p) !== "/dashboard") redirect(homeFor(p));
+
+  // Cashiers and other staff see their own shift, not the café's overview.
+  if (!can("staff.manage")) {
+    const mine = await runWithTenant(ctx, async () => ({ shift: can("billing.collect") ? await myShift(p.userId) : null, notices: await activeAnnouncements() }));
+    return (
+      <div className="space-y-6">
+        <div>
+          <p className="text-sm font-semibold text-primary">{p.name}</p>
+          <h1 className="mt-1 font-serif text-4xl font-semibold">{cafe.name}</h1>
+        </div>
+        {mine.notices.map((n) => (
+          <div key={n.id} role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-amber-950">
+            <p className="font-semibold">{n.title}</p>
+            <p className="text-sm whitespace-pre-wrap">{n.body}</p>
+          </div>
+        ))}
+        {can("billing.collect") ? <ShiftCard shift={mine.shift ? JSON.parse(JSON.stringify(mine.shift)) : null} /> : <p className="text-muted-foreground">Choose a screen from the menu to get started.</p>}
+      </div>
+    );
+  }
   const { o, today, shift, notices, plan } = await runWithTenant(ctx, async () => ({
     o: await getOverview(),
     today: can("reports.view") ? await todaySnapshot() : null,
@@ -105,7 +127,10 @@ export default async function DashboardHome() {
     notices: await activeAnnouncements(),
     plan: can("cafe.billing.manage") ? planState(await currentSubscription()) : null,
   }));
-  const incomplete = o.checklist.filter((c) => !c.done);
+  // Only list setup steps this person can actually open.
+  const checklist = o.checklist.filter((c) => can(c.href.startsWith("/dashboard/settings") ? "cafe.settings.manage" : c.href.startsWith("/dashboard/menu") ? "menu.manage" : "tables.manage"));
+  const incomplete = checklist.filter((c) => !c.done);
+  const progress = checklist.length ? Math.round(((checklist.length - incomplete.length) / checklist.length) * 100) : 100;
 
   return (
     <div className="space-y-8">
@@ -147,11 +172,11 @@ export default async function DashboardHome() {
         <section className="rounded-xl border bg-card p-6 shadow-card">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-serif text-xl font-semibold">{incomplete.length ? "Get your café ready" : "You're all set 🎉"}</h2>
-            <span className="text-sm font-semibold text-primary">{o.progress}%</span>
+            <span className="text-sm font-semibold text-primary">{progress}%</span>
           </div>
-          <div className="mb-5 h-2 overflow-hidden rounded-full bg-cream-300"><div className="h-full rounded-full bg-cherry-600 transition-all" style={{ width: `${o.progress}%` }} /></div>
+          <div className="mb-5 h-2 overflow-hidden rounded-full bg-cream-300"><div className="h-full rounded-full bg-cherry-600 transition-all" style={{ width: `${progress}%` }} /></div>
           <ul className="space-y-1">
-            {o.checklist.map((c) => (
+            {checklist.map((c) => (
               <li key={c.id}>
                 <Link href={c.href} className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm font-medium hover:bg-cream-100">
                   {c.done ? <span className="flex size-5 items-center justify-center rounded-full bg-success text-white"><Check className="size-3" /></span> : <Circle className="size-5 text-cream-400" />}

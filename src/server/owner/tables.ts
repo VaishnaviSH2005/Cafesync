@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import QRCode from "qrcode";
+import { qrPng, qrSvg } from "@/lib/qr";
 import type { z } from "zod";
 import { db, tenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
@@ -53,7 +53,7 @@ export async function bulkCreateTables(input: z.output<typeof bulkTables>) {
   await assertZone(input.zoneId);
   await assertWithinPlan("tables", input.count);
   const max = await db.table.aggregate({ where: { ...live, kind: "DINE_IN" }, _max: { number: true } });
-  const placed = await db.table.count({ where: { ...live, kind: "DINE_IN", posX: { not: null } } });
+  const placed = await db.table.count({ where: { ...live, kind: "DINE_IN", zoneId: input.zoneId ?? null, posX: { not: null } } });
   const start = (max._max.number ?? 0) + 1;
   const pos = gridPositions(input.count, placed);
   try {
@@ -112,10 +112,10 @@ export async function qrFor(id: string, format: "svg" | "png", origin?: string) 
   const t = await db.table.findFirst({ where: { id, ...live }, select: { token: true, number: true } });
   if (!t) throw ApiError.notFound("Table not found");
   const url = tableUrl(t.token, origin);
-  const opts = { errorCorrectionLevel: "M", margin: 2, color: { dark: "#3f0a14", light: "#ffffff" } } as const;
+  const style = { margin: 2, width: 768, dark: "#3f0a14" };
   return format === "svg"
-    ? { body: await QRCode.toString(url, { ...opts, type: "svg" }), type: "image/svg+xml", number: t.number }
-    : { body: await QRCode.toBuffer(url, { ...opts, width: 768 }), type: "image/png", number: t.number };
+    ? { body: qrSvg(url, style), type: "image/svg+xml", number: t.number }
+    : { body: qrPng(url, style), type: "image/png", number: t.number };
 }
 
 // ── Zones ──

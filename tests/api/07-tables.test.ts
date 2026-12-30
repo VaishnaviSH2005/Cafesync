@@ -170,7 +170,7 @@ describe("permissions", () => {
   it("owner & manager manage tables; cashier/kitchen may only look", async () => {
     expect((await manager.post("/api/v1/tables", { number: 90 })).status).toBe(201);
     expect((await cashier.get("/api/v1/tables")).status).toBe(200);
-    expect((await kitchen.get("/api/v1/tables")).status).toBe(200);
+    expect((await kitchen.get("/api/v1/tables")).status).toBe(403); // the kitchen only needs its tickets
     const t = (await list()).tables[0];
     for (const c of [cashier, kitchen]) {
       expect((await c.post("/api/v1/tables", { number: 91 })).status).toBe(403);

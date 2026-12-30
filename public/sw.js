@@ -1,4 +1,4 @@
-/* CafeOS service worker: keeps the customer menu usable on a patchy connection.
+/* CafeSync service worker: keeps the customer menu usable on a patchy connection.
    Nothing private is ever cached: no API data, no dashboard, no sign-in pages. */
 const CACHE = "cafeos-v1";
 const MAX_ENTRIES = 150;

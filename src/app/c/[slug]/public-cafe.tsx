@@ -73,7 +73,7 @@ function Page({ data }: { data: Data }) {
         ) : <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_30%_20%,#b02a44,#3f0a14_70%)]" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/35 to-black/20" />
         <nav className="absolute inset-x-0 top-0 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-          <Link href="/" aria-label="CafeOS home"><Brand light /></Link>
+          <Link href="/" aria-label="CafeSync home"><Brand light /></Link>
           <div className="flex items-center gap-2">
             <GuestControls />
             {data.takeaway && <a href={`/o/${cafe.slug}`} className="rounded-full border border-white/70 px-4 py-2 text-sm font-semibold text-white">{t("Order takeaway")}</a>}
@@ -104,6 +104,9 @@ function Page({ data }: { data: Data }) {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-16 px-5 py-12">
+        {cafe.notice && <p role="note" className="rounded-xl border border-gold-300 bg-gold-50 px-5 py-3 font-semibold text-ink-800">{cafe.notice}</p>}
+        {cafe.about && <p className="max-w-3xl text-lg whitespace-pre-line text-ink-700">{cafe.about}</p>}
+
         {data.photos.length > 0 && <Slideshow photos={data.photos} />}
 
         {/* ── Reserve ─────────────────────────────────────────────────────── */}
@@ -161,7 +164,7 @@ function Page({ data }: { data: Data }) {
 
       <footer className="border-t bg-card py-8 text-center text-sm text-muted-foreground">
         <p className="font-serif text-lg font-semibold text-ink-900">{cafe.name}</p>
-        <p className="mt-1">Powered by <Link href="/" className="font-semibold text-primary hover:underline">CafeOS</Link></p>
+        <p className="mt-1">Powered by <Link href="/" className="font-semibold text-primary hover:underline">CafeSync</Link></p>
       </footer>
 
       {data.reservations.enabled && data.tables.length > 0 && (
@@ -207,8 +210,8 @@ function Slideshow({ photos }: { photos: Data["photos"] }) {
         {photos[i].caption && <p className="absolute bottom-4 left-5 font-serif text-lg text-cream-50 drop-shadow sm:text-2xl">{photos[i].caption}</p>}
         {n > 1 && (
           <>
-            <button aria-label="Previous photo" onClick={() => go(-1)} className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-cream-50/80 p-2 text-ink-900 backdrop-blur hover:bg-white"><ChevronLeft className="size-5" /></button>
-            <button aria-label="Next photo" onClick={() => go(1)} className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-cream-50/80 p-2 text-ink-900 backdrop-blur hover:bg-white"><ChevronRight className="size-5" /></button>
+            <button aria-label="Previous photo" onClick={() => go(-1)} className="tap absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-cream-50/80 p-2 text-ink-900 backdrop-blur hover:bg-white"><ChevronLeft className="size-5" /></button>
+            <button aria-label="Next photo" onClick={() => go(1)} className="tap absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-cream-50/80 p-2 text-ink-900 backdrop-blur hover:bg-white"><ChevronRight className="size-5" /></button>
             <div className="absolute right-5 bottom-5 flex gap-1.5">
               {photos.map((_, k) => <button key={k} aria-label={`Show photo ${k + 1}`} aria-current={k === i} onClick={() => setI(k)} className={cn("h-1.5 rounded-full transition-all", k === i ? "w-6 bg-white" : "w-1.5 bg-white/50")} />)}
             </div>
@@ -273,9 +276,9 @@ function Reserve({ data, hours }: { data: Data; hours: Hours }) {
         <div>
           <p className="mb-1.5 text-sm font-semibold text-ink-700">{t("Guests")}</p>
           <div className="inline-flex h-11 items-center rounded-lg border bg-card">
-            <button aria-label="Fewer guests" className="px-3 hover:bg-cream-200" onClick={() => setParty((p) => Math.max(1, p - 1))}><Minus className="size-4" /></button>
+            <button aria-label="Fewer guests" className="tap px-3 hover:bg-cream-200" onClick={() => setParty((p) => Math.max(1, p - 1))}><Minus className="size-4" /></button>
             <span className="w-8 text-center font-semibold" aria-live="polite">{party}</span>
-            <button aria-label="More guests" className="px-3 hover:bg-cream-200" onClick={() => setParty((p) => Math.min(30, p + 1))}><Plus className="size-4" /></button>
+            <button aria-label="More guests" className="tap px-3 hover:bg-cream-200" onClick={() => setParty((p) => Math.min(30, p + 1))}><Plus className="size-4" /></button>
           </div>
         </div>
         <p className="ml-auto flex items-center gap-2 text-sm font-semibold text-muted-foreground" aria-live="polite">

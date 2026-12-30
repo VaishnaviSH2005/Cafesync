@@ -1,6 +1,8 @@
 import type { PaymentMode } from "@/generated/prisma/enums";
 import { computeBill, couponProblem, type BillTotals, type Discount } from "@/lib/billing";
 import { cafeSettings } from "@/lib/cafe-settings";
+import { bestOffer, todayInIndia } from "@/lib/offers";
+import { isTakeawayToken, payFirstOn } from "@/server/billing/pay-first";
 import { requireTenant } from "@/server/db/context";
 import type { TenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
@@ -26,10 +28,20 @@ export async function lockSession(tx: TenantTx, sessionId: string) {
   await tx.$queryRaw`SELECT "id" FROM "TableSession" WHERE "id" = ${sessionId}::uuid FOR UPDATE`;
 }
 
+/** Is this a takeaway visit that pays before the kitchen starts? */
+export async function paysFirst(tx: TenantTx, sessionId: string) {
+  const s = await tx.tableSession.findFirst({ where: { id: sessionId }, select: { table: { select: { kind: true, number: true } } } });
+  if (!s || !isTakeawayToken(s.table)) return false;
+  const cafe = await tx.cafe.findFirstOrThrow({ select: { featureFlags: true, settings: true } });
+  return payFirstOn(cafe.featureFlags, cafe.settings);
+}
+
 /** Items that will actually be charged for this visit. */
 export async function billableItems(tx: TenantTx, sessionId: string) {
+  // Waiting orders aren't charged, except when paying is what releases them to the kitchen.
+  const unbilled = (await paysFirst(tx, sessionId)) ? ["CANCELLED" as const] : ["CANCELLED" as const, "PENDING_CONFIRMATION" as const];
   return tx.orderItem.findMany({
-    where: { status: { not: "CANCELLED" }, order: { sessionId, status: { notIn: ["CANCELLED", "PENDING_CONFIRMATION"] } } },
+    where: { status: { not: "CANCELLED" }, order: { sessionId, status: { notIn: unbilled } } },
     orderBy: { createdAt: "asc" },
     include: { modifiers: { select: { nameSnapshot: true } }, order: { select: { orderNo: true, id: true } } },
   });
@@ -69,8 +81,11 @@ export async function priceSession(tx: TenantTx, sessionId: string, opts: BillOp
     }
   }
 
-  const discountType = coupon ? coupon.type : (opts.discountType ?? bill?.discountType ?? "NONE");
-  const discountValue = coupon ? coupon.value : (opts.discountValue ?? bill?.discountValue ?? 0);
+  // What the counter chose: a coupon, or a discount typed in. A published offer fills in only when there is neither.
+  const typed = opts.discountType ?? (bill?.offerId ? "NONE" : (bill?.discountType ?? "NONE"));
+  const offer = !coupon && typed === "NONE" ? await offerFor(tx, subtotal, bill?.offerId) : null;
+  const discountType = coupon ? coupon.type : (offer?.type ?? typed);
+  const discountValue = coupon ? coupon.value : (offer?.value ?? opts.discountValue ?? bill?.discountValue ?? 0);
   // A coupon below its minimum (items were removed after applying it) simply stops discounting.
   const couponStillOk = !coupon || subtotal >= coupon.minOrderPaise;
   const discount: Discount = !couponStillOk || discountType === "NONE" ? { type: "NONE" } : { type: discountType, value: discountValue };
@@ -80,10 +95,19 @@ export async function priceSession(tx: TenantTx, sessionId: string, opts: BillOp
     gstInclusive: cafe.gstInclusive,
     serviceChargeBps: waived ? 0 : cafe.serviceChargeBps,
     discount,
-    maxDiscountPaise: coupon?.maxDiscountPaise,
+    maxDiscountPaise: (coupon ?? offer)?.maxDiscountPaise,
     tipPaise,
   });
-  return { bill, items, coupon, totals, discountType: discount.type, discountValue: discount.type === "NONE" ? 0 : discountValue, waived };
+  return { bill, items, coupon, offer, totals, discountType: discount.type, discountValue: discount.type === "NONE" ? 0 : discountValue, waived };
+}
+
+/** The best offer running today. One already on the bill is still honoured after its last day. */
+async function offerFor(tx: TenantTx, subtotal: number, onBill?: string | null) {
+  const today = new Date(`${todayInIndia()}T00:00:00Z`);
+  const offers = await tx.offer.findMany({
+    where: { deletedAt: null, isPublished: true, OR: [{ startsOn: { lte: today }, endsOn: { gte: today } }, ...(onBill ? [{ id: onBill }] : [])] },
+  });
+  return bestOffer(offers, subtotal);
 }
 
 const columns = (t: BillTotals) => ({
@@ -98,7 +122,7 @@ export async function saveBillCore(tx: TenantTx, sessionId: string, opts: BillOp
   if (!session) throw ApiError.notFound("Table visit not found");
   if (session.status === "CLOSED") throw ApiError.conflict("This visit is already closed");
   const waiting = await tx.order.count({ where: { sessionId, status: "PENDING_CONFIRMATION" } });
-  if (waiting) throw ApiError.conflict("Accept or cancel the orders still waiting for confirmation first");
+  if (waiting && !(await paysFirst(tx, sessionId))) throw ApiError.conflict("Accept or cancel the orders still waiting for confirmation first");
 
   const p = await priceSession(tx, sessionId, opts);
   if (p.items.length === 0) throw ApiError.conflict("There is nothing to bill on this table");
@@ -109,6 +133,7 @@ export async function saveBillCore(tx: TenantTx, sessionId: string, opts: BillOp
     discountType: p.discountType,
     discountValue: p.discountValue,
     couponId: p.coupon?.id ?? null,
+    offerId: p.offer?.id ?? null,
     serviceChargeWaived: p.waived,
     ...(opts.customerName !== undefined ? { customerName: opts.customerName } : {}),
     ...(opts.customerPhone !== undefined ? { customerPhone: opts.customerPhone } : {}),
@@ -132,7 +157,7 @@ export async function refreshBill(tx: TenantTx, sessionId: string) {
     await tx.tableSession.update({ where: { id: sessionId }, data: { status: "OPEN" } });
     return;
   }
-  await tx.bill.update({ where: { id: bill.id }, data: columns(p.totals) });
+  await tx.bill.update({ where: { id: bill.id }, data: { ...columns(p.totals), discountType: p.discountType, discountValue: p.discountValue, offerId: p.offer?.id ?? null } });
 }
 
 /** Close the visit: the table is free again and the next scan starts a fresh bill. */
@@ -142,7 +167,8 @@ export async function closeSession(tx: TenantTx, sessionId: string) {
   await tx.serviceRequest.updateMany({ where: { tableId: s.tableId, resolvedAt: null }, data: { resolvedAt: new Date() } });
 }
 
-async function settle(tx: TenantTx, billId: string) {
+/** Returns the orders that payment has just sent to the kitchen (pay-first takeaway). */
+async function settle(tx: TenantTx, billId: string): Promise<string[]> {
   const bill = await tx.bill.findFirstOrThrow({ where: { id: billId } });
   await tx.bill.update({ where: { id: billId }, data: { status: "PAID", paidAt: new Date() } });
   if (bill.couponId) await tx.coupon.update({ where: { id: bill.couponId }, data: { usedCount: { increment: 1 } } });
@@ -160,7 +186,24 @@ async function settle(tx: TenantTx, billId: string) {
     const points = Math.floor(bill.totalPaise / 10_000) * cafeSettings(cafe.settings).billing.pointsPer100;
     await tx.customer.update({ where: { id: customerId }, data: { visits: { increment: 1 }, loyaltyPoints: { increment: points }, lastVisitAt: new Date(), ...(bill.customerName ? { name: bill.customerName } : {}) } });
   }
+  if (await paysFirst(tx, bill.sessionId)) {
+    const waiting = await tx.order.findMany({ where: { sessionId: bill.sessionId, status: "PENDING_CONFIRMATION" }, select: { id: true } });
+    const ids = waiting.map((o) => o.id);
+    await tx.order.updateMany({ where: { id: { in: ids } }, data: { status: "NEW" } });
+    await tx.orderItem.updateMany({ where: { orderId: { in: ids }, status: { not: "CANCELLED" } }, data: { status: "NEW" } });
+    // The token stays theirs until the food is handed over (see closeIfCollected).
+    if (await unserved(tx, bill.sessionId)) return ids;
+  }
   await closeSession(tx, bill.sessionId);
+  return [];
+}
+
+const unserved = (tx: TenantTx, sessionId: string) => tx.order.count({ where: { sessionId, status: { notIn: ["SERVED", "CANCELLED"] } } });
+
+/** A paid takeaway visit closes, freeing its token, once everything has been handed over. */
+export async function closeIfCollected(tx: TenantTx, sessionId: string) {
+  const s = await tx.tableSession.findFirst({ where: { id: sessionId, status: { not: "CLOSED" } }, select: { bill: { select: { status: true } } } });
+  if (s?.bill?.status === "PAID" && !(await unserved(tx, sessionId))) await closeSession(tx, sessionId);
 }
 
 export interface PaymentInput {
@@ -198,8 +241,8 @@ export async function recordPayment(tx: TenantTx, billId: string, input: Payment
   const paid = bill.paidPaise + Math.max(0, Math.min(input.amountPaise, due));
   await tx.bill.update({ where: { id: billId }, data: { paidPaise: paid } });
   const done = paid >= bill.totalPaise;
-  if (done) await settle(tx, billId);
-  return { replay: false, billId, status: done ? ("PAID" as const) : ("OPEN" as const), paidPaise: paid, duePaise: Math.max(0, bill.totalPaise - paid) };
+  const released = done ? await settle(tx, billId) : [];
+  return { released, replay: false, billId, status: done ? ("PAID" as const) : ("OPEN" as const), paidPaise: paid, duePaise: Math.max(0, bill.totalPaise - paid) };
 }
 
 /**
@@ -216,10 +259,11 @@ export async function confirmOnlinePayment(tx: TenantTx, gatewayOrderId: string,
   const bill = await tx.bill.findFirstOrThrow({ where: { id: payment.billId } });
   const overpaid = bill.status !== "OPEN" || bill.paidPaise + payment.amountPaise > bill.totalPaise;
   await tx.payment.update({ where: { id: payment.id }, data: { status: "SUCCEEDED", meta: { gatewayPaymentId, ...(overpaid ? { overpaid: true } : {}) } } });
+  let released: string[] = [];
   if (bill.status === "OPEN") {
     const paid = bill.paidPaise + payment.amountPaise;
     await tx.bill.update({ where: { id: bill.id }, data: { paidPaise: paid } });
-    if (paid >= bill.totalPaise) await settle(tx, bill.id);
+    if (paid >= bill.totalPaise) released = await settle(tx, bill.id);
   }
-  return { matched: true as const, replay: false, billId: bill.id, overpaid };
+  return { matched: true as const, replay: false, billId: bill.id, overpaid, released };
 }

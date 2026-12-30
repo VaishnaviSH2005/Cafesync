@@ -68,7 +68,9 @@ export async function applyImport(csv: string, staff: Staff) {
           categoryId = (await tx.menuCategory.create({ data: { name: row.category, nameKn: row.categoryKn, sortOrder: order++ }, select: { id: true } })).id;
           categories.set(row.category.toLowerCase(), categoryId);
         }
-        const { category: _c, categoryKn: _k, sizes, ...data } = row;
+        const { category: _c, categoryKn: _k, sizes, taxBps, ...rest } = row;
+        // Only the owner's file can change GST.
+        const data = staff.role === "OWNER" ? { ...rest, taxBps } : rest;
         const found = items.get(key(row.category, row.name));
         if (!found) {
           await tx.menuItem.create({

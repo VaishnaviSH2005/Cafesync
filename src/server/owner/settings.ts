@@ -1,5 +1,7 @@
 import { hasUpiAddon, UPI_ADDON } from "@/lib/addons";
 import { moduleOn } from "@/lib/modules";
+import { whatsappAutomatic } from "@/server/notify";
+import { reviewOn } from "@/server/reviews";
 import { cafeSettings } from "@/lib/cafe-settings";
 import type { SettingsPatch } from "@/schemas/settings";
 import { logActivity, type Staff } from "@/server/activity";
@@ -18,14 +20,22 @@ export async function getSettings() {
   return {
     accentColor: c.accentColor,
     gstInclusive: c.gstInclusive,
+    gstPercent: s.gstPercent,
     serviceChargePct: c.serviceChargeBps / 100,
     requirePhone: s.requirePhone && moduleOn(c.featureFlags, "guestPhone"),
     phoneAllowed: moduleOn(c.featureFlags, "guestPhone"),
+    payFirstAllowed: moduleOn(c.featureFlags, "payFirst") && moduleOn(c.featureFlags, "takeaway"),
+    payFirstTakeaway: s.payFirstTakeaway,
+    reviewAllowed: moduleOn(c.featureFlags, "whatsappReview"),
+    whatsappReview: reviewOn(c.featureFlags, raw),
+    reviewUrl: s.reviewUrl,
+    reviewAutomatic: whatsappAutomatic(),
     hoursOnly: s.hoursOnly,
     minOrderPaise: s.minOrderPaise,
     geofence: s.geofence,
     hasLocation: c.latitude != null && c.longitude != null,
     billing: s.billing,
+    billDesign: s.billDesign,
     /** Is the paid UPI add-on switched on for this café? */
     upiAddon: hasUpiAddon(c.featureFlags),
     happyHour: s.happyHour,
@@ -46,10 +56,12 @@ export async function updateSettings(patch: SettingsPatch, staff: Staff, canMana
   if (!canManagePayments && (razorpay !== undefined || changesPayee)) throw ApiError.forbidden("Only the owner can change payment details");
   // UPI payments is a paid add-on. Without it a café can still clear what it saved, but not set a new payee.
   const setsPayee = (["upiId", "upiQrKey"] as const).some((k) => !!billing?.[k] && billing[k] !== now[k]);
-  if (rules.requirePhone && !moduleOn(c.featureFlags, "guestPhone")) throw ApiError.forbidden("Asking guests for a mobile number isn't switched on for your café. Ask CafeOS to allow it.");
-  if (setsPayee && !hasUpiAddon(c.featureFlags)) throw ApiError.forbidden(`${UPI_ADDON.name} is a paid add-on (₹499 a month). Ask CafeOS to switch it on for your café.`);
+  if (rules.requirePhone && !moduleOn(c.featureFlags, "guestPhone")) throw ApiError.forbidden("Asking guests for a mobile number isn't switched on for your café. Ask CafeSync to allow it.");
+  if (rules.whatsappReview && !moduleOn(c.featureFlags, "whatsappReview")) throw ApiError.forbidden("WhatsApp review requests aren't switched on for your café. Ask CafeSync to allow it.");
+  if (rules.payFirstTakeaway && !moduleOn(c.featureFlags, "payFirst")) throw ApiError.forbidden("Pay first isn't switched on for your café. Ask CafeSync to allow it.");
+  if (setsPayee && !hasUpiAddon(c.featureFlags)) throw ApiError.forbidden(`${UPI_ADDON.name} is a paid add-on (₹499 a month). Ask CafeSync to switch it on for your café.`);
   if (billing?.upiQrKey && billing.upiQrKey !== now.upiQrKey && !(await fileExists(billing.upiQrKey))) throw ApiError.badRequest("Upload the scanner picture again");
-  if (rules.geofence?.enabled && c.latitude == null) throw ApiError.conflict("Add your café's map location on the profile page first");
+  if (rules.geofence?.enabled && c.latitude == null) throw ApiError.conflict("Add your café's map location in Settings → Café details first");
 
   Object.assign(raw, rules);
   if (billing) raw.billing = { ...cafeSettings(raw).billing, ...billing };

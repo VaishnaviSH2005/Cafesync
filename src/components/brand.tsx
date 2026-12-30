@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** CafeOS wordmark: a steaming-cup mark in cherry with a serif wordmark. */
+/** CafeSync wordmark: a steaming-cup mark in cherry with a serif wordmark. */
 export function Brand({ className, light = false }: { className?: string; light?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
@@ -11,7 +11,7 @@ export function Brand({ className, light = false }: { className?: string; light?
         <path d="M13 8c-.8 1 .8 1.6 0 2.8M17 8c-.8 1 .8 1.6 0 2.8" stroke={light ? "#9B1B30" : "#FBF5EA"} strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <span className={cn("font-serif text-[22px] font-semibold tracking-tight", light ? "text-[#fbf5ea]" : "text-ink-900")}>
-        Cafe<span className={light ? "text-[#e8b4bc]" : "text-primary"}>OS</span>
+        Cafe<span className={light ? "text-[#e8b4bc]" : "text-primary"}>Sync</span>
       </span>
     </span>
   );

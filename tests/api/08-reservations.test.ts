@@ -314,3 +314,21 @@ describe("café profile", () => {
     expect((await owner.req(`/api/v1/cafe/photos/${first.id}`, { method: "DELETE" })).status).toBe(200);
   });
 });
+
+describe("settings the owner and admin gained", () => {
+  it("owner saves guest text, and it reaches the public page", async () => {
+    const r = await owner.req("/api/v1/cafe", { method: "PATCH", json: { notice: "Closed this Sunday", about: "Filter kaapi since 1990." } });
+    expect(r.status).toBe(200);
+    const body = await (await guest().req(`/c/${A.cafe.slug}`)).text();
+    expect(body).toContain("Closed this Sunday");
+    expect(body).toContain("Filter kaapi since 1990.");
+  });
+  it("changing the sign-in email needs the current password", async () => {
+    const r = await owner.req("/api/v1/me", { method: "PATCH", json: { name: "New Name", email: `changed-${A.cafe.slug}@example.test`, phone: "" } });
+    expect(r.status).toBe(400);
+  });
+  it("an owner can't use the admin's café editor", async () => {
+    const r = await owner.req(`/api/admin/cafes/${A.cafe.id}`, { method: "PATCH", json: { name: "Hijack" } });
+    expect([401, 403]).toContain(r.status);
+  });
+});

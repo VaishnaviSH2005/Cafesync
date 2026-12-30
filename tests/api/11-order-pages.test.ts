@@ -56,8 +56,7 @@ describe("staff screens", () => {
     expect(k.body).toContain("Zesty Kori Rotti");
     expect(k.body).toContain("grill"); // station filter
     const o = await html(kitchen, "/dashboard/orders");
-    expect(o.status).toBe(200);
-    expect(o.body).not.toContain("New order");
+    expect(o.loc).toContain("/dashboard/kds"); // the Orders screen isn't the kitchen's
   });
   it("the kitchen board doesn't show orders still waiting for confirmation", async () => {
     await owner.req("/api/v1/cafe", { method: "PATCH", json: { autoAcceptOrders: false } });
@@ -87,7 +86,7 @@ describe("staff screens", () => {
     }
   });
   it("the profile page exposes the auto-accept switch and the API stores it", async () => {
-    expect((await html(owner, "/dashboard/profile")).body).toContain("Send orders to the kitchen automatically");
+    expect((await html(owner, "/dashboard/settings?tab=ordering")).body).toContain("Send orders to the kitchen automatically");
     const saved = await (await owner.req("/api/v1/cafe", { method: "PATCH", json: { autoAcceptOrders: false } })).json();
     expect(saved.autoAcceptOrders).toBe(false);
     await owner.req("/api/v1/cafe", { method: "PATCH", json: { autoAcceptOrders: true } });

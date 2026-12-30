@@ -1,5 +1,5 @@
 #!/bin/sh
-# Creates CafeOS's database and its two database users inside a Postgres that already exists
+# Creates CafeSync's database and its two database users inside a Postgres that already exists
 # (the one your other projects use). Safe to run twice: it skips what is already there.
 #
 #   PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... \
@@ -23,4 +23,4 @@ CREATE ROLE cafeos_app WITH LOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB PASSWORD :'
 SQL
 [ "$(q -c "SELECT 1 FROM pg_database WHERE datname='$DB'")" = 1 ] || q -c "CREATE DATABASE \"$DB\" OWNER cafeos_admin"
 q -c "GRANT CONNECT ON DATABASE \"$DB\" TO cafeos_app"
-echo "CafeOS database '$DB' is ready. Next: docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build"
+echo "CafeSync database '$DB' is ready. Next: docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build"

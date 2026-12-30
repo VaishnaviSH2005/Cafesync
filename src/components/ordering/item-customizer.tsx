@@ -100,9 +100,9 @@ function Form({ item, onAdd }: { item: PublicMenuItem; onAdd: (line: CartLine) =
 
       <div className="flex items-center gap-4 border-t pt-4">
         <div className="inline-flex h-12 items-center rounded-xl border-2">
-          <button type="button" aria-label="Less" className="px-3.5 hover:bg-cream-200" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="size-4" /></button>
+          <button type="button" aria-label="Less" className="tap px-3.5 hover:bg-cream-200" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="size-4" /></button>
           <span className="w-8 text-center text-lg font-bold" aria-live="polite">{qty}</span>
-          <button type="button" aria-label="More" className="px-3.5 hover:bg-cream-200" onClick={() => setQty((q) => Math.min(20, q + 1))}><Plus className="size-4" /></button>
+          <button type="button" aria-label="More" className="tap px-3.5 hover:bg-cream-200" onClick={() => setQty((q) => Math.min(20, q + 1))}><Plus className="size-4" /></button>
         </div>
         <Button size="lg" className="flex-1" onClick={add} disabled={!!price.problem}><Check /> {t("Add")} · {formatINR(price.totalPaise)}</Button>
       </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
+import { qrSvg } from "@/lib/qr";
 import { upiDetails } from "@/lib/addons";
 import { upiLink } from "@/lib/billing";
 import { cafeSettings } from "@/lib/cafe-settings";
@@ -26,7 +26,7 @@ export default async function BillPage({ params }: PageProps<"/dashboard/billing
     const cafe = await db.cafe.findFirstOrThrow({ select: { name: true, settings: true, featureFlags: true } });
     const due = screen.bill ? screen.bill.totalPaise - screen.bill.paidPaise : 0;
     const qr = screen.upiId && due > 0
-      ? await QRCode.toString(upiLink({ vpa: screen.upiId, payee: cafe.name, amountPaise: due, note: `Bill ${screen.bill!.billNo}` }), { type: "svg", margin: 1 })
+      ? qrSvg(upiLink({ vpa: screen.upiId, payee: cafe.name, amountPaise: due, note: `Bill ${screen.bill!.billNo}` }), { margin: 1 })
       : null;
     return {
       screen, qr,

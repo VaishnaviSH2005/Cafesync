@@ -143,6 +143,12 @@ test("a café registers, is approved, takes a table order and bills it", async (
     await phone.getByLabel("Mobile number").fill(GUEST_PHONE);
     await phone.getByRole("button", { name: "Continue" }).click();
     await phone.getByRole("button", { name: "Add Benne Dose" }).click();
+    // Food-app stepper: add one more, take it off again, and the bottom bar is there.
+    await phone.getByRole("button", { name: "Add Benne Dose" }).click();
+    await phone.getByRole("button", { name: "Remove one Benne Dose" }).click();
+    await expect(phone.getByRole("button", { name: /View order · 1/ })).toBeVisible();
+    await expect(phone.getByRole("button", { name: "Waiter" })).toBeVisible();
+    if (process.env.E2E_SHOTS) await phone.screenshot({ path: `${process.env.E2E_SHOTS}/guest-app.png` });
     await phone.getByRole("button", { name: /View order/ }).click();
     await phone.getByRole("button", { name: "Place order" }).click();
     await expect(phone.getByRole("heading", { name: "Your orders" })).toBeVisible();
@@ -183,8 +189,8 @@ test("a café registers, is approved, takes a table order and bills it", async (
     await expect(phone.getByText("Thanks for your feedback!")).toBeVisible();
   });
 
-  await test.step("the number the guest gave is saved under Guests", async () => {
-    await owner.goto("/dashboard/guests");
+  await test.step("the number the guest gave is saved under Customers", async () => {
+    await owner.goto("/dashboard/customers");
     await expect(owner.getByText(`+91${GUEST_PHONE}`)).toBeVisible();
   });
 
@@ -228,9 +234,6 @@ test("a café registers, is approved, takes a table order and bills it", async (
     const admin = await signIn(browser, E2E_ADMIN.email, E2E_ADMIN.password);
     await admin.goto(`/admin/cafes?q=${encodeURIComponent(CAFE)}`);
     await admin.getByRole("link", { name: CAFE }).first().click();
-    // Every café has a kitchen and a cashier login from the start.
-    await expect(admin.getByRole("heading", { name: "Default team logins" })).toBeVisible();
-    await expect(admin.getByText("kitchen@")).toBeVisible();
     await admin.getByRole("link", { name: "Manage features" }).click();
     await expect(admin.getByRole("heading", { name: /Extra features/ })).toBeVisible();
     await shot(admin, "admin-features");
@@ -245,10 +248,6 @@ test("a café registers, is approved, takes a table order and bills it", async (
     await expect(owner.getByRole("heading", { name: "Room 103" })).toBeVisible();
     await expect(owner.getByAltText("QR code for Room 101")).toBeVisible();
     await shot(owner, "rooms");
-
-    await owner.goto("/dashboard/staff");
-    await expect(owner.getByRole("heading", { name: "Your starter logins" })).toBeVisible();
-    await shot(owner, "starter-logins");
   });
 
   await test.step("a café with no tables takes orders through takeaway tokens", async () => {
@@ -259,7 +258,7 @@ test("a café registers, is approved, takes a table order and bills it", async (
     await expect(owner.getByText("2 takeaway tokens ready")).toBeVisible();
     await expect(owner.getByAltText("Takeaway QR code")).toBeVisible();
     await shot(owner, "takeaway-card");
-    const url = new URL((await owner.locator("span.break-all").innerText()).trim()).pathname; // the e2e server is not on the production address
+    const url = new URL(((await (await owner.request.get("/api/v1/takeaway")).json()) as { url: string }).url).pathname; // the e2e server is not on the production address
     expect(url).toMatch(/\/o\/[a-z0-9-]+$/);
 
     const guest = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
@@ -273,5 +272,71 @@ test("a café registers, is approved, takes a table order and bills it", async (
     const guest2 = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
     await guest2.goto(url);
     await expect(guest2.getByText("Your takeaway token: Token 2")).toBeVisible();
+  });
+
+  await test.step("a second floor gets its own plan", async () => {
+    expect((await owner.request.post("/api/v1/zones", { data: { name: "Terrace" }, headers: { origin: new URL(owner.url()).origin } })).status()).toBe(201);
+    await owner.goto("/dashboard/tables");
+    await expect(owner.getByRole("tab", { name: /Terrace · 0/ })).toBeVisible();
+    await owner.getByRole("tab", { name: /Terrace/ }).click();
+    await owner.getByRole("button", { name: "Add tables" }).first().click();
+    await owner.getByLabel("How many tables?").fill("2");
+    await owner.getByRole("button", { name: "Add 2 tables" }).click();
+    await expect(owner.getByRole("tab", { name: /Terrace · 2/ })).toBeVisible();
+    await shot(owner, "floors");
+  });
+
+  await test.step("combo and printable QR card", async () => {
+    const headers = { origin: new URL(owner.url()).origin };
+    const { categories } = (await (await owner.request.get("/api/v1/menu")).json()) as { categories: { id: string }[] };
+    expect((await owner.request.post("/api/v1/menu/items", { data: { categoryId: categories[0].id, name: "Filter Coffee", pricePaise: 3000 }, headers })).status()).toBe(201);
+    await owner.goto("/dashboard/menu");
+    await owner.getByRole("button", { name: "Combo" }).click();
+    await owner.getByRole("button", { name: /Pick any 2/ }).click();
+    await owner.getByLabel("Combo name").fill("Breakfast combo");
+    await owner.getByLabel("Price (₹)").fill("99");
+    await owner.getByRole("dialog").getByRole("button", { name: "Benne Dose" }).click();
+    await owner.getByRole("dialog").getByRole("button", { name: "Filter Coffee" }).click();
+    await shot(owner, "combo");
+    await owner.getByRole("button", { name: "Add combo" }).click();
+    await expect(owner.getByText("Breakfast combo is on the menu")).toBeVisible();
+
+    await owner.goto("/dashboard/tables/qr");
+    await expect(owner.getByText("Contactless dining & instant ordering").first()).toBeVisible();
+    await owner.emulateMedia({ media: "print" });
+    if (process.env.E2E_SHOTS) await owner.pdf({ path: `${process.env.E2E_SHOTS}/qr-cards.pdf`, format: "A4", printBackground: true });
+    await owner.emulateMedia({ media: "screen" });
+  });
+
+  await test.step("print buttons, and pay first for takeaway", async () => {
+    await owner.goto("/dashboard/tables");
+    await owner.getByRole("link", { name: "Print", exact: true }).first().click();
+    await expect(owner).toHaveURL(/tables\/qr\?only=takeaway/);
+    await expect(owner.locator("article")).toHaveCount(1);
+
+    await owner.goto("/dashboard/settings");
+    await owner.getByText("Pay first for takeaway orders").click();
+    const saved = owner.waitForResponse((r) => r.url().includes("/api/v1/settings") && r.request().method() === "PATCH");
+    await owner.getByRole("button", { name: "Save" }).nth(1).click(); // the Ordering rules card
+    expect((await saved).status()).toBe(200);
+    await shot(owner, "pay-first-setting");
+
+    const headers = { origin: new URL(owner.url()).origin };
+    expect((await owner.request.put("/api/v1/takeaway", { data: { slots: 3 }, headers })).status()).toBe(200);
+    const url = new URL(((await (await owner.request.get("/api/v1/takeaway")).json()) as { url: string }).url).pathname;
+    const guest = await (await owner.context().browser()!.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await guest.goto(new URL(url, owner.url()).href);
+    await guest.waitForURL(/\/t\//);
+    const token = new URL(guest.url()).pathname.split("/").pop()!;
+    const menu = (await (await owner.request.get("/api/v1/menu")).json()) as { categories: { items: { id: string; name: string }[] }[] };
+    const coffee = menu.categories.flatMap((c) => c.items).find((i) => i.name === "Filter Coffee")!;
+    expect((await guest.request.post(`/api/public/tables/${token}/orders`, { data: { items: [{ itemId: coffee.id, quantity: 1 }], guestPhone: "9812345671" }, headers })).status()).toBeLessThan(300);
+
+    await owner.goto("/dashboard/orders");
+    await shot(owner, "pay-first-order");
+    await owner.getByRole("link", { name: "Take payment" }).first().click();
+    await expect(owner).toHaveURL(/dashboard\/billing\//);
+    await shot(owner, "pay-first-bill");
+    await guest.context().close();
   });
 });

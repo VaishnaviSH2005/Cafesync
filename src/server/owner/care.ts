@@ -2,21 +2,7 @@ import { db, tenantTx } from "@/server/db/client";
 import { ApiError } from "@/server/http";
 import { currentSubscription } from "./plan";
 
-/** Guests (customers & reviews) and help (support tickets & platform announcements). */
-
-export async function listCustomers(q?: string) {
-  const term = q?.trim();
-  const rows = await db.customer.findMany({
-    where: term ? { OR: [{ phone: { contains: term.replace(/\s/g, "") } }, { name: { contains: term, mode: "insensitive" } }] } : {},
-    orderBy: [{ visits: "desc" }, { lastVisitAt: "desc" }],
-    take: 200,
-  });
-  const [total, repeat] = await Promise.all([db.customer.count(), db.customer.count({ where: { visits: { gt: 1 } } })]);
-  return {
-    total, repeat,
-    customers: rows.map((c) => ({ id: c.id, name: c.name, phone: c.phone, visits: c.visits, points: c.loyaltyPoints, lastVisitAt: c.lastVisitAt?.toISOString() ?? null })),
-  };
-}
+/** Guest reviews and help (support tickets & platform announcements). */
 
 export async function listFeedback() {
   const [rows, agg] = await Promise.all([

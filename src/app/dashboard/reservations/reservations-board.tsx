@@ -67,9 +67,9 @@ function Inner({ date, today, slug, tables, rows }: { date: string; today: strin
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="inline-flex items-center rounded-lg border bg-card">
-          <button aria-label="Previous day" className="p-2.5 hover:bg-cream-200" onClick={() => go(shift(date, -1))}><ChevronLeft className="size-4" /></button>
+          <button aria-label="Previous day" className="tap p-2.5 hover:bg-cream-200" onClick={() => go(shift(date, -1))}><ChevronLeft className="size-4" /></button>
           <input type="date" value={date} onChange={(e) => e.target.value && go(e.target.value)} className="h-10 bg-transparent px-2 text-sm font-semibold outline-none" aria-label="Date" />
-          <button aria-label="Next day" className="p-2.5 hover:bg-cream-200" onClick={() => go(shift(date, 1))}><ChevronRight className="size-4" /></button>
+          <button aria-label="Next day" className="tap p-2.5 hover:bg-cream-200" onClick={() => go(shift(date, 1))}><ChevronRight className="size-4" /></button>
         </div>
         {date !== today && <Button variant="outline" size="sm" onClick={() => go(today)}>Today</Button>}
         <div className="ml-auto flex items-center gap-4 text-sm">

@@ -10,6 +10,7 @@ import type { z } from "zod";
 import { submitSchema } from "@/schemas/register";
 import { writeAudit } from "./audit";
 import { uniqueSlug } from "./slug";
+import { platformSettings } from "./operations";
 
 export const DRAFT_COOKIE = "cafeos_reg";
 const DRAFT_TTL_MS = 14 * 24 * 3600_000;
@@ -106,6 +107,8 @@ export interface SubmitContext {
  * nothing the form claimed (phone verified, files uploaded) is trusted without checking the draft.
  */
 export async function submitRegistration(raw: unknown, ctx: SubmitContext = {}) {
+  // Closing sign-ups must hold for a form that was already open, too.
+  if (!(await platformSettings()).signupsOpen) throw ApiError.forbidden("Registration is closed just now.");
   const input = submitSchema.parse(raw);
   const draft = await getDraft();
   if (!draft) throw ApiError.badRequest("Your registration session expired. Please start again.");
@@ -212,7 +215,7 @@ export async function createCafeFromDraft(
     channel: "EMAIL",
     template: "cafe.submitted",
     to: email,
-    subject: "We've received your CafeOS registration",
+    subject: "We've received your CafeSync registration",
     body: `Hi ${input.ownerName}, thanks for registering ${input.name}. Our team will review it shortly and you'll hear from us by email and SMS.`,
     cafeId: cafe.id,
     userId: user.id,

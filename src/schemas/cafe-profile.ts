@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PINCODE_RE } from "./register";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const day = z.object({ closed: z.boolean(), open: hhmm, close: hhmm });
@@ -28,6 +29,11 @@ export const profilePatch = z.object({
     maxAdvanceDays: z.number().int().min(1).max(90),
     maxPerPhone: z.number().int().min(1).max(10),
   }).optional(),
+  email: z.union([z.string().trim().toLowerCase().email("Enter a valid email").max(254), z.null()]).optional(),
+  pincode: z.string().trim().regex(PINCODE_RE, "Enter a Davangere-area PIN code (starts with 577)").optional(),
+  about: z.string().trim().max(600).optional(),
+  notice: z.string().trim().max(160).optional(),
+  pausedMessage: z.string().trim().max(160).optional(),
   orderingEnabled: z.boolean().optional(),
   autoAcceptOrders: z.boolean().optional(),
 });

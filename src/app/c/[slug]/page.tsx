@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { publicCafePage } from "@/server/platform/public-cafe";
+import { buttonVariants } from "@/components/ui/button";
+import { googleReviewLink } from "@/lib/google-review";
+import { OfferStrip } from "@/components/offer-strip";
+import { liveOffers } from "@/server/platform/offers";
+import { findPublicCafe, publicCafePage } from "@/server/platform/public-cafe";
 import { PublicCafe } from "./public-cafe";
 
 export const dynamic = "force-dynamic";
@@ -20,5 +24,13 @@ export default async function CafePage({ params }: PageProps<"/c/[slug]">) {
   const { slug } = await params;
   const page = await publicCafePage(slug);
   if (!page) notFound();
-  return <PublicCafe data={JSON.parse(JSON.stringify(page))} />;
+  const cafe = await findPublicCafe(slug);
+  const review = cafe ? googleReviewLink(cafe.featureFlags, cafe.settings) : null;
+  return (
+    <>
+      <OfferStrip offers={cafe ? await liveOffers(cafe.id) : []} />
+      <PublicCafe data={JSON.parse(JSON.stringify(page))} />
+      {review && <p className="pb-10 text-center"><a href={review} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>Review us on Google</a></p>}
+    </>
+  );
 }

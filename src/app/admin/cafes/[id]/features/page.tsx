@@ -33,7 +33,7 @@ export default async function CafeFeaturesPage({ params }: PageProps<"/admin/caf
       </div>
       {cafe.status === "PENDING" || cafe.status === "REJECTED"
         ? <p className="rounded-xl border border-dashed bg-card p-8 text-center text-muted-foreground">Features can be set once the café is approved.</p>
-        : <CafeFeatures cafeId={cafe.id} flags={flags} />}
+        : <CafeFeatures cafeId={cafe.id} flags={flags} googleReviewUrl={String((cafe.settings as { googleReviewUrl?: string } | null)?.googleReviewUrl ?? "")} />}
     </div>
   );
 }

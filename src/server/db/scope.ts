@@ -29,6 +29,7 @@ export const TENANT_SCOPE_FIELD: Record<string, string> = {
   Bill: "cafeId",
   Payment: "cafeId",
   Coupon: "cafeId",
+  Offer: "cafeId",
   Customer: "cafeId",
   Feedback: "cafeId",
   StaffShift: "cafeId",

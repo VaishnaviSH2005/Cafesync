@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
+import { qrSvg as watermarkedQr } from "@/lib/qr";
 import { ReceiptView, type Paper } from "@/components/receipt-view";
 import { publicReceipt } from "@/server/platform/guest-pay";
 import { PrintBar } from "./print-bar";
@@ -14,8 +14,8 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const receipt = await publicReceipt(token);
   if (!receipt) notFound();
   const q = await searchParams;
-  const paper: Paper = q.paper === "58" || q.paper === "a4" ? q.paper : "80";
-  const qrSvg = receipt.upi ? await QRCode.toString(receipt.upi, { type: "svg", margin: 1 }) : null;
+  const paper: Paper = q.paper === "80" || q.paper === "58" || q.paper === "a4" ? q.paper : (receipt.design?.paper ?? "80");
+  const qrSvg = receipt.upi ? watermarkedQr(receipt.upi, { margin: 1 }) : null;
 
   return (
     <main className="min-h-screen bg-cream-200 px-4 py-6 print:bg-white print:p-0">

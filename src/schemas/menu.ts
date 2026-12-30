@@ -85,7 +85,7 @@ export const modifierGroupInput = z
     minSelect: z.number().int().min(0).max(10).default(0),
     maxSelect: z.number().int().min(1).max(10).default(1),
     modifiers: z.array(z.object({
-      name: text(50).min(1), nameKn: optText(50), pricePaise: z.number().int().min(0).max(100_000).default(0), isAvailable: z.boolean().default(true),
+      name: text(50).min(1), nameKn: optText(50), dishId: z.uuid().optional(), pricePaise: z.number().int().min(0).max(100_000).default(0), isAvailable: z.boolean().default(true),
     })).min(1, "Add at least one option").max(30),
   })
   .refine((v) => v.maxSelect >= v.minSelect, { message: "Max must be at least the minimum", path: ["maxSelect"] });

@@ -40,7 +40,7 @@ export function ImportExport({ onClose, onDone }: { onClose: () => void; onDone:
   return (
     <Modal open wide onClose={onClose} title="Import / export menu">
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">Edit your menu in Excel or Google Sheets, save as CSV, and upload it here. Dishes with the same category and name are updated; new ones are added. Nothing is deleted.</p>
+        <p className="text-sm text-muted-foreground">Upload a CSV from Excel or Sheets. It adds and updates dishes, never deletes.</p>
         <div className="flex flex-wrap gap-2">
           <a href="/api/v1/menu/export" className={buttonVariants({ variant: "outline" })}><Download /> Download my menu</a>
           <a href={template} download="menu-template.csv" className={buttonVariants({ variant: "ghost" })}>Blank template</a>
@@ -139,7 +139,7 @@ export function ScheduleFields({ value, onChange }: { value: Schedule | null; on
           <div className="flex gap-1">
             {DAYS.map((d, i) => {
               const on = value.days.includes(i);
-              return <button key={i} type="button" aria-label={DAY_NAMES[i]} aria-pressed={on} onClick={() => onChange({ ...value, days: on ? value.days.filter((x) => x !== i) : [...value.days, i] })} className={cn("size-8 rounded-full text-xs font-bold", on ? "bg-cherry-600 text-white" : "bg-cream-300")}>{d}</button>;
+              return <button key={i} type="button" aria-label={DAY_NAMES[i]} aria-pressed={on} onClick={() => onChange({ ...value, days: on ? value.days.filter((x) => x !== i) : [...value.days, i] })} className={cn("tap size-8 rounded-full text-xs font-bold", on ? "bg-cherry-600 text-white" : "bg-cream-300")}>{d}</button>;
             })}
           </div>
         </div>

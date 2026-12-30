@@ -31,7 +31,7 @@ export async function takeawayState() {
 /** Make the café have exactly `slots` takeaway tokens (0 switches takeaway ordering off). */
 export async function setTakeawaySlots(slots: number) {
   const flags = await db.cafe.findFirstOrThrow({ select: { featureFlags: true } });
-  if (slots > 0 && !moduleOn(flags.featureFlags, "takeaway")) throw ApiError.forbidden("Takeaway tokens aren't switched on for your café. Ask CafeOS to allow it.");
+  if (slots > 0 && !moduleOn(flags.featureFlags, "takeaway")) throw ApiError.forbidden("Takeaway tokens aren't switched on for your café. Ask CafeSync to allow it.");
   const current = await db.table.findMany({ where: live, orderBy: { number: "asc" }, select: { id: true, number: true } });
 
   if (slots > current.length) {
