@@ -35,7 +35,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/dashboar
     { label: "This year", from: `${today.slice(0, 4)}-01-01`, to: today, by: "month" },
   ];
   const csv = (s: Section) => (
-    <a href={`/api/v1/reports?from=${range.from}&to=${range.to}&by=${by}&csv=${s}`} className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline print:hidden"><Download className="size-3.5" /> Excel (CSV)</a>
+    <a href={`/api/v1/reports?from=${range.from}&to=${range.to}&by=${by}&csv=${s}`} className="tap inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline print:hidden"><Download className="size-3.5" /> Excel (CSV)</a>
   );
   const stats = [
     ["Sales", formatINR(r.summary.sales)],

@@ -140,7 +140,7 @@ export function OwnerStep({
           <Input id="password" type={showPw ? "text" : "password"} autoComplete="new-password" className="pr-11"
             aria-invalid={!!errors.password} {...register("password")} />
           <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"}
-            className="absolute top-1/2 right-3 -translate-y-1/2 text-ink-400 hover:text-ink-900">
+            className="tap absolute top-1/2 right-1 -translate-y-1/2 text-ink-400 hover:text-ink-900">
             {showPw ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}
           </button>
         </div>

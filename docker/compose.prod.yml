@@ -3,6 +3,10 @@
 # See docs/DEPLOY.md.
 name: cafeos-prod
 
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 x-database-urls: &database-urls
   DATABASE_URL: postgresql://cafeos_app:${CAFEOS_APP_PASSWORD:?set in docker/.env}@postgres:5432/cafeos
   ADMIN_DATABASE_URL: postgresql://cafeos_admin:${CAFEOS_ADMIN_PASSWORD:?set in docker/.env}@postgres:5432/cafeos
@@ -11,6 +15,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: ${DB_MEMORY:-1g}
+    logging: *logging
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in docker/.env}
       CAFEOS_ADMIN_PASSWORD: ${CAFEOS_ADMIN_PASSWORD}
@@ -28,8 +34,10 @@ services:
   # Applies database changes, then exits. The app starts only after it succeeds.
   migrate:
     build: { context: .., target: tools }
-    image: cafeos-tools
-    environment: *database-urls
+    environment:
+      <<: *database-urls
+      SEED_DEMO: "false" # a live server never gets the demo accounts, whose passwords are public
+    logging: *logging
     command: ["npx", "prisma", "migrate", "deploy"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -40,8 +48,9 @@ services:
       target: app
       args:
         NEXT_PUBLIC_APP_URL: ${APP_URL:?set in docker/.env}
-    image: cafeos-app
     restart: unless-stopped
+    mem_limit: ${APP_MEMORY:-1g} # so a busy day here can't starve the other projects
+    security_opt: ["no-new-privileges:true"]
     environment:
       <<: *database-urls
       AUTH_SECRET: ${AUTH_SECRET:?set in docker/.env}
@@ -51,11 +60,15 @@ services:
       CRON_SECRET: ${CRON_SECRET:?set in docker/.env}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
       NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_REVIEW_TEMPLATE: ${WHATSAPP_REVIEW_TEMPLATE:-review_request}
+      WHATSAPP_TEMPLATE_LANG: ${WHATSAPP_TEMPLATE_LANG:-en}
     ports:
       - "127.0.0.1:${HTTP_PORT:-3000}:3000" # only Nginx on this server can reach it
     volumes:
       - uploads:/data/uploads
-    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    logging: *logging
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -63,6 +76,8 @@ services:
   cron:
     image: alpine:3.21
     restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
     environment:
       CRON_SECRET: ${CRON_SECRET}
     command:

@@ -220,6 +220,8 @@ a, button, label, summary, input, select, textarea, [role="button"], [role="swit
   -webkit-tap-highlight-color: transparent;
 }
 /* Scrolling inside a pop-up or side list does not drag the page behind it. */
+/* Taps respond at once: no double-tap-zoom delay on anything pressable. */
+button, a, label, select, summary, [role="button"] { touch-action: manipulation; }
 .overflow-y-auto { overscroll-behavior: contain; }
 .overflow-x-auto { overscroll-behavior-x: contain; }
 

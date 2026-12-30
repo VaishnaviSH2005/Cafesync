@@ -45,7 +45,7 @@ function Review({ review: r, canReply }: { review: Feedback["reviews"][number]; 
           <input value={text} onChange={(e) => setText(e.target.value)} required maxLength={500} aria-label="Reply" className={inputCls} placeholder="What did you do about it?" />
           <Button type="submit">Save</Button>
         </form>
-      ) : <button onClick={() => setOpen(true)} className="mt-2 text-sm font-semibold text-primary hover:underline">Add a reply note</button>)}
+      ) : <button onClick={() => setOpen(true)} className="tap mt-2 text-sm font-semibold text-primary hover:underline">Add a reply note</button>)}
     </li>
   );
 }

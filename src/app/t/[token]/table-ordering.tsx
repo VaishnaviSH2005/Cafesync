@@ -8,7 +8,7 @@ import { MenuView, type PublicMenuCategory, type PublicMenuItem } from "@/compon
 import { addLine, cartCount, cartTotal, needsChoices, lineKey, type CartLine } from "@/components/ordering/cart";
 import { ItemCustomizer } from "@/components/ordering/item-customizer";
 import { Button } from "@/components/ui/button";
-import { inputCls, Modal } from "@/components/ui/kit";
+import { inputCls } from "@/components/ui/kit";
 import { api } from "@/lib/api-client";
 import { formatINR } from "@/lib/money";
 import { offerSaving } from "@/lib/offers";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import type { OrderView } from "@/server/orders/core";
 import { BillPanel, SettledCard, type Settled } from "./bill-panel";
 import { CartOffers, type GuestOffer } from "./cart-offers";
+import { CartScreen } from "./cart-screen";
 
 interface Visit { visitId: string | null; orders: OrderView[]; totalPaise: number; requests: string[] }
 interface Ordering { enabled: boolean; autoAccept: boolean; requirePhone: boolean; review?: boolean; payFirst?: boolean; minOrderPaise: number; needsLocation: boolean; pausedMessage?: string }
@@ -119,6 +120,7 @@ export function TableOrdering({ token, menu, ordering, pairings, offers, googleR
       });
       if (phone.trim()) localStorage.setItem("cafeos-phone", phone.trim());
       setCart([]); setNote(""); setOpen(false); attempt.current = newKey();
+      if (history.state?.cart) history.back();
       setFlash(t(ordering.payFirst ? "Pay at the counter to start your order." : ordering.autoAccept ? "Order sent to the kitchen!" : "Order sent — waiting for the café to confirm."));
       setTimeout(() => setFlash(""), 5000);
       await refresh();
@@ -155,7 +157,7 @@ export function TableOrdering({ token, menu, ordering, pairings, offers, googleR
   }
 
   return (
-    <div className="space-y-8 pb-24">
+    <div className={cn("space-y-8", cart.length > 0 ? "pb-44" : "pb-28")}>
       <AnimatePresence>
         {flash && <motion.p initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status" className="fixed inset-x-4 top-4 z-40 mx-auto max-w-md rounded-xl bg-green-700 px-4 py-3 text-center text-sm font-semibold text-white shadow-xl">{flash}</motion.p>}
       </AnimatePresence>
@@ -187,11 +189,11 @@ export function TableOrdering({ token, menu, ordering, pairings, offers, googleR
       </section>
 
       <AnimatePresence>
-        {cart.length > 0 && (
+        {cart.length > 0 && !open && (
           <motion.button initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} onClick={() => setOpen(true)}
-            className="fixed inset-x-4 bottom-[4.5rem] z-30 mx-auto flex h-14 max-w-xl items-center justify-between rounded-2xl bg-cherry-600 px-5 font-semibold text-white shadow-2xl hover:bg-cherry-700">
-            <span className="flex items-center gap-2"><ShoppingBag className="size-5" /> {t("View order")} · {cartCount(cart)}</span>
-            <span>{formatINR(cartTotal(cart))}</span>
+            className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex h-14 max-w-xl items-center justify-between rounded-2xl bg-green-700 px-4 text-white shadow-2xl active:scale-[0.98]">
+            <span className="text-left leading-tight"><span className="block text-xs font-semibold opacity-90">{t(cartCount(cart) === 1 ? "{n} item" : "{n} items", { n: cartCount(cart) })}</span><span className="block text-base font-bold">{formatINR(cartTotal(cart))}</span></span>
+            <span className="flex items-center gap-2 text-base font-bold">{t("View cart")} <ShoppingBag className="size-5" /></span>
           </motion.button>
         )}
       </AnimatePresence>
@@ -210,54 +212,67 @@ export function TableOrdering({ token, menu, ordering, pairings, offers, googleR
 
       <ItemCustomizer item={picking} onClose={() => setPicking(null)} onAdd={(l) => edit(addLine(cart, l))} />
 
-      <Modal open={open} onClose={() => setOpen(false)} title={t("Your order")}>
-        <div className="space-y-4">
-          <ul className="divide-y">
-            {cart.map((l) => (
-              <li key={l.key} className="flex items-start gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{l.name}{l.variantName ? <span className="font-normal text-muted-foreground"> · {l.variantName}</span> : null}</p>
-                  {l.modifierNames.length > 0 && <p className="text-xs text-muted-foreground">{l.modifierNames.join(", ")}</p>}
-                  {l.note && <p className="text-xs italic text-muted-foreground">“{l.note}”</p>}
-                  <p className="mt-1 text-sm font-semibold text-cherry-700">{formatINR(l.unitPaise * l.qty)}</p>
-                </div>
-                <div className="inline-flex h-9 items-center rounded-lg border">
-                  <button aria-label={`Less ${l.name}`} className="tap px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty - 1)}>{l.qty === 1 ? <Trash2 className="size-4 text-destructive" /> : <Minus className="size-4" />}</button>
-                  <span className="w-7 text-center font-bold">{l.qty}</span>
-                  <button aria-label={`More ${l.name}`} className="tap px-2.5 hover:bg-cream-200" onClick={() => setQty(l.key, l.qty + 1)}><Plus className="size-4" /></button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {suggestions.length > 0 && (
-            <div>
-              <p className="mb-2 text-sm font-bold">{t("Goes well with")}</p>
-              <div className="flex flex-wrap gap-2">
-                {suggestions.map((i) => (
-                  <button key={i.id} type="button" onClick={() => quickAdd(i)} className="inline-flex items-center gap-1.5 rounded-full border-2 border-cherry-200 px-3 py-1.5 text-sm font-semibold hover:border-cherry-600">
-                    <Plus className="size-3.5" /> {(kn && i.nameKn) || i.name} · {formatINR(i.pricePaise)}
-                  </button>
+      <AnimatePresence>
+        {open && (
+          <CartScreen onClose={() => setOpen(false)} footer={
+            <>
+              {err && <p role="alert" className="rounded-lg bg-cherry-50 px-4 py-2.5 text-sm font-medium text-cherry-800">{err}</p>}
+              <Button size="lg" className="h-14 w-full justify-between" onClick={place} disabled={busy || cart.length === 0 || (ordering.requirePhone && !phone.trim())}>
+                <span className="text-lg">{formatINR(applied && savingPaise > 0 ? tablePaise - savingPaise : cartTotal(cart))}</span>
+                <span className="flex items-center gap-2">{busy ? <Loader2 className="animate-spin" /> : <Check />} {t("Place order")}</span>
+              </Button>
+            </>
+          }>
+            {cart.length === 0 && <p className="py-10 text-center text-muted-foreground">{t("Your cart is empty.")}</p>}
+            {cart.length > 0 && (
+              <ul className="divide-y rounded-2xl border bg-card px-3">
+                {cart.map((l) => (
+                  <li key={l.key} className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{l.name}{l.variantName ? <span className="font-normal text-muted-foreground"> · {l.variantName}</span> : null}</p>
+                      {l.modifierNames.length > 0 && <p className="text-xs text-muted-foreground">{l.modifierNames.join(", ")}</p>}
+                      {l.note && <p className="text-xs italic text-muted-foreground">“{l.note}”</p>}
+                    </div>
+                    <div className="inline-flex h-11 shrink-0 items-center rounded-lg border-2 border-cherry-600 font-bold text-cherry-700">
+                      <button type="button" aria-label={`Less ${l.name}`} className="flex h-full w-10 items-center justify-center active:bg-cherry-50" onClick={() => setQty(l.key, l.qty - 1)}>{l.qty === 1 ? <Trash2 className="size-4" /> : <Minus className="size-4" />}</button>
+                      <span className="w-6 text-center">{l.qty}</span>
+                      <button type="button" aria-label={`More ${l.name}`} className="flex h-full w-10 items-center justify-center active:bg-cherry-50" onClick={() => setQty(l.key, l.qty + 1)}><Plus className="size-4" /></button>
+                    </div>
+                    <p className="w-16 shrink-0 text-right text-sm font-semibold">{formatINR(l.unitPaise * l.qty)}</p>
+                  </li>
                 ))}
+              </ul>
+            )}
+            {suggestions.length > 0 && (
+              <div className="rounded-2xl border bg-card p-3">
+                <p className="mb-2 text-sm font-bold">{t("Goes well with")}</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.map((i) => (
+                    <button key={i.id} type="button" onClick={() => quickAdd(i)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-cherry-200 px-3 text-sm font-semibold active:border-cherry-600">
+                      <Plus className="size-3.5" /> {(kn && i.nameKn) || i.name} · {formatINR(i.pricePaise)}
+                    </button>
+                  ))}
+                </div>
               </div>
+            )}
+            <CartOffers offers={offers} bestId={offer?.id} subtotalPaise={tablePaise} applied={applied} onApply={() => setApplied(true)} />
+            <div className="space-y-2 rounded-2xl border bg-card p-3">
+              <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} inputMode="tel" autoComplete="tel" required={ordering.requirePhone}
+                placeholder={t(ordering.requirePhone ? "Mobile number" : "Mobile number (optional)")} aria-label={t("Mobile number")} />
+              <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="name" placeholder={t("Your name (optional)")} aria-label={t("Your name (optional)")} />
+              <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={t("Note for the kitchen (optional)")} aria-label={t("Note for the kitchen (optional)")} />
             </div>
-          )}
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t("Your name (optional)")} aria-label={t("Your name (optional)")} />
-          <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} inputMode="tel" autoComplete="tel" required={ordering.requirePhone}
-            placeholder={t(ordering.requirePhone ? "Mobile number" : "Mobile number (optional)")} aria-label={t("Mobile number")} />
-          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={t("Note for the kitchen (optional)")} aria-label={t("Note for the kitchen (optional)")} />
-          <CartOffers offers={offers} bestId={offer?.id} subtotalPaise={tablePaise} applied={applied} onApply={() => setApplied(true)} />
-          {applied && savingPaise > 0 && (
-            <dl className="space-y-1 border-t pt-3 text-sm">
-              <div className="flex justify-between"><dt>{t(hasOrders ? "Table total with this order" : "Items")}</dt><dd>{formatINR(tablePaise)}</dd></div>
-              <div className="flex justify-between font-semibold text-green-700"><dt>{offer!.title}</dt><dd>−{formatINR(savingPaise)}</dd></div>
-            </dl>
-          )}
-          <div className="flex items-center justify-between border-t pt-3 text-lg font-bold"><span>{t("Total")}</span><span>{formatINR(applied && savingPaise > 0 ? tablePaise - savingPaise : cartTotal(cart))}</span></div>
-          <p className="-mt-2 text-xs text-muted-foreground">{t("Taxes are added to the final bill. You pay at the end of your visit.")}</p>
-          {err && <p role="alert" className="rounded-lg bg-cherry-50 px-4 py-2.5 text-sm font-medium text-cherry-800">{err}</p>}
-          <Button size="lg" className="w-full" onClick={place} disabled={busy || cart.length === 0 || (ordering.requirePhone && !phone.trim())}>{busy ? <Loader2 className="animate-spin" /> : <Check />} {t("Place order")}</Button>
-        </div>
-      </Modal>
+            <div className="rounded-2xl border bg-card p-3 text-sm">
+              <p className="mb-2 font-bold">{t("Bill details")}</p>
+              <dl className="space-y-1">
+                <div className="flex justify-between"><dt>{t(hasOrders && applied && savingPaise > 0 ? "Table total with this order" : "Items")}</dt><dd>{formatINR(applied && savingPaise > 0 ? tablePaise : cartTotal(cart))}</dd></div>
+                {applied && savingPaise > 0 && <div className="flex justify-between font-semibold text-green-700"><dt>{offer!.title}</dt><dd>−{formatINR(savingPaise)}</dd></div>}
+              </dl>
+              <p className="mt-2 text-xs text-muted-foreground">{t("Taxes are added to the final bill. You pay at the end of your visit.")}</p>
+            </div>
+          </CartScreen>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

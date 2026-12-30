@@ -190,7 +190,7 @@ export default async function DashboardHome() {
         <section className="rounded-xl border bg-card p-6 shadow-card">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-serif text-xl font-semibold">Upcoming bookings</h2>
-            {can("reservations.manage") && <Link href="/dashboard/reservations" className="text-sm font-semibold text-primary hover:underline">See all</Link>}
+            {can("reservations.manage") && <Link href="/dashboard/reservations" className="tap inline-flex items-center justify-end text-sm font-semibold text-primary hover:underline">See all</Link>}
           </div>
           {o.upcoming.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">No upcoming bookings. Share your public page so guests can reserve a table.</p>

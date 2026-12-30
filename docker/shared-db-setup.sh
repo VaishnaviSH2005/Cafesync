@@ -15,12 +15,14 @@ q() { psql -X -v ON_ERROR_STOP=1 -d postgres -tA "$@"; }
 
 [ "$(q -c "SELECT 1 FROM pg_roles WHERE rolname='cafeos_admin'")" = 1 ] || \
   q -v pw="$CAFEOS_ADMIN_PASSWORD" <<'SQL'
-CREATE ROLE cafeos_admin WITH LOGIN BYPASSRLS CREATEDB NOSUPERUSER PASSWORD :'pw';
+CREATE ROLE cafeos_admin WITH LOGIN BYPASSRLS NOCREATEDB NOCREATEROLE NOSUPERUSER PASSWORD :'pw';
 SQL
 [ "$(q -c "SELECT 1 FROM pg_roles WHERE rolname='cafeos_app'")" = 1 ] || \
   q -v pw="$CAFEOS_APP_PASSWORD" <<'SQL'
 CREATE ROLE cafeos_app WITH LOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB PASSWORD :'pw';
 SQL
 [ "$(q -c "SELECT 1 FROM pg_database WHERE datname='$DB'")" = 1 ] || q -c "CREATE DATABASE \"$DB\" OWNER cafeos_admin"
+# Other projects' users on this server must not even be able to connect.
+q -c "REVOKE CONNECT, TEMPORARY ON DATABASE \"$DB\" FROM PUBLIC"
 q -c "GRANT CONNECT ON DATABASE \"$DB\" TO cafeos_app"
 echo "CafeSync database '$DB' is ready. Next: docker compose -f docker/compose.shared.yml --env-file docker/.env up -d --build"

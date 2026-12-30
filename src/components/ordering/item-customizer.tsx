@@ -98,7 +98,7 @@ function Form({ item, onAdd }: { item: PublicMenuItem; onAdd: (line: CartLine) =
         <input className={inputCls} value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder={t("Less spicy, no onions…")} />
       </label>
 
-      <div className="flex items-center gap-4 border-t pt-4">
+      <div className="sticky -bottom-5 -mx-5 flex items-center gap-4 border-t bg-card px-5 py-3">
         <div className="inline-flex h-12 items-center rounded-xl border-2">
           <button type="button" aria-label="Less" className="tap px-3.5 hover:bg-cream-200" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="size-4" /></button>
           <span className="w-8 text-center text-lg font-bold" aria-live="polite">{qty}</span>

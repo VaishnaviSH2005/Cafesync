@@ -41,7 +41,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   return (
     <div>
       <PageHeader title="Settings" sub="Everything about your café, in one place." />
-      <div className="grid items-start gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <SettingsMenu current={current} allowed={allowed} />
         <div className={current === "bill" ? "min-w-0 space-y-5" : "min-w-0 max-w-3xl space-y-5"}>
           <div>

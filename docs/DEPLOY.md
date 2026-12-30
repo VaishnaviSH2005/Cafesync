@@ -13,6 +13,10 @@ sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
 
 Copy the project to `/opt/cafeos` (git clone, or `scp` without `node_modules`, `.next`, `.data` and `.env*`).
 
+On a server that already runs other projects, first check what is taken with `sudo ss -ltnp` and pick a free
+`HTTP_PORT`. Nginx, Docker and the firewall are probably set up already: don't reinstall or reset them.
+Never run the root `docker-compose.yml` on a server; it is for development only.
+
 ## 2. Settings
 
 ```bash
@@ -34,11 +38,11 @@ Create the plans and your own admin account (no demo data):
 ```bash
 read -rs ADMIN_PW
 docker compose -f docker/compose.prod.yml --env-file docker/.env run --rm \
-  -e SEED_DEMO=false -e SEED_ADMIN_EMAIL=you@yourdomain.in -e SEED_ADMIN_PASSWORD="$ADMIN_PW" \
+  -e SEED_ADMIN_EMAIL=you@yourdomain.in -e SEED_ADMIN_PASSWORD="$ADMIN_PW" \
   migrate npm run db:seed
 ```
 
-**Never run the demo seed on a live server** — its passwords are public.
+The Compose files set `SEED_DEMO=false`, so this creates only the plans and your admin, never the demo cafés.
 
 ## 4. Nginx and HTTPS
 
@@ -79,6 +83,20 @@ sudo docker/backup.sh
 docker compose -f docker/compose.prod.yml --env-file docker/.env up -d --build
 ```
 
+## Changing the domain
+
+The address is built into the pages and QR codes. After changing `APP_URL`, run the same `up -d --build`
+command again, update the Nginx `server_name`, run certbot, and reprint the QR codes.
+
+## Check after deploying
+
+```bash
+curl https://cafe.yourdomain.in/api/health          # {"status":"ok","db":true}
+sudo ss -ltnp | grep 3000                           # must show 127.0.0.1, not 0.0.0.0
+```
+
+Then sign in, upload a menu photo, scan a table QR on a phone and place one order.
+
 ## Before taking real customers
 
 - **Messages:** set `NOTIFY_WEBHOOK_URL`. Without it OTP codes are not delivered, so café
@@ -118,6 +136,8 @@ How it fits together:
    sh docker/shared-db-setup.sh
    ```
    It skips anything that already exists, so it is safe to run again. The `postgres` password is used only for that command and is never saved.
+   With the `ufw` firewall on, also let the containers (not the internet) reach it:
+   `sudo ufw allow from 172.16.0.0/12 to any port 5432 proto tcp`
 3. **Fill `docker/.env`** from `docker/env.example`: the two CafeSync passwords above, `DB_HOST` (`host.docker.internal` if Postgres is on the server itself), `DB_PORT`, and `HTTP_PORT`.
    If Postgres only listens on `127.0.0.1`, also add `listen_addresses = '*'` in `postgresql.conf` and one line in `pg_hba.conf` allowing `172.16.0.0/12` (Docker's address range) to log in with `scram-sha-256`. Keep the firewall closed on port 5432.
 4. **Start only the app:**
@@ -136,7 +156,8 @@ pg_dump -U postgres -Fc cafeos > /var/backups/cafeos-$(date +%F).dump
 pg_dump -U postgres -Fc <next project db> > /var/backups/<project>-$(date +%F).dump
 ```
 
-Copy the files off the server too. Also keep the `uploads` volume of each project (`docker/backup.sh` shows how for CafeSync).
+For CafeSync, `COMPOSE=compose.shared.yml docker/backup.sh` saves both the database and the uploaded files
+(it needs `pg_dump` on the server: `sudo apt install postgresql-client`). Copy the files off the server too.
 
 ### When to split later
 

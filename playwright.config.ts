@@ -10,7 +10,7 @@ const BASE = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 240_000,
+  timeout: 420_000,
   expect: { timeout: 30_000 },
   workers: 1,
   reporter: [["list"]],

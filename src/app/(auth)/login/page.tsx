@@ -39,8 +39,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </p>
         </div>
         <p className="flex justify-center gap-6 text-sm text-muted-foreground">
-          <Link href="/privacy" className="hover:text-primary">Privacy</Link>
-          <Link href="/terms" className="hover:text-primary">Terms</Link>
+          <Link href="/privacy" className="tap inline-flex items-center justify-center hover:text-primary">Privacy</Link>
+          <Link href="/terms" className="tap inline-flex items-center justify-center hover:text-primary">Terms</Link>
         </p>
       </section>
     </main>

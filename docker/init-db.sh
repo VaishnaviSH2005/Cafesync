@@ -6,5 +6,7 @@ psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \
 CREATE ROLE cafeos_admin WITH LOGIN BYPASSRLS CREATEDB NOSUPERUSER PASSWORD :'admin_pw';
 CREATE ROLE cafeos_app WITH LOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB PASSWORD :'app_pw';
 CREATE DATABASE cafeos OWNER cafeos_admin;
+-- Only CafeSync's own users may connect to CafeSync's database.
+REVOKE CONNECT, TEMPORARY ON DATABASE cafeos FROM PUBLIC;
 GRANT CONNECT ON DATABASE cafeos TO cafeos_app;
 SQL

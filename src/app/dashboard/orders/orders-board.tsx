@@ -117,7 +117,7 @@ function Inner({ scope, orders, phones, requests, canOrder, canBill, allowed, st
                     <div>
                       <p className="font-serif text-2xl font-semibold">#{o.orderNo} <span className="text-lg text-muted-foreground">· {tName(o.table)}</span></p>
                       <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock className="size-3" /> {mins < 1 ? "just now" : `${mins} min ago`}{o.source === "STAFF" ? " · by staff" : ""}{o.placedByName && o.source === "CUSTOMER" ? ` · ${o.placedByName}` : ""}</p>
-                      {phones[o.id] && <a href={`tel:${phones[o.id]}`} className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-cherry-700 hover:underline"><Phone className="size-3" /> {phones[o.id]}</a>}
+                      {phones[o.id] && <a href={`tel:${phones[o.id]}`} className="tap mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-cherry-700 hover:underline"><Phone className="size-3" /> {phones[o.id]}</a>}
                     </div>
                     <span className={cn("rounded-full px-3 py-1 text-xs font-bold", BADGE[o.status])}>{o.payAt ? "Waiting for payment" : STATUS_LABEL[o.status as OrderStatus]}</span>
                   </div>

@@ -53,7 +53,7 @@ export default async function AdminHome() {
         <section className="rounded-xl border bg-card p-6 shadow-card">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-serif text-xl font-semibold">Awaiting review</h2>
-            <Link href="/admin/cafes?status=PENDING" className="text-sm font-semibold text-primary hover:underline">View all</Link>
+            <Link href="/admin/cafes?status=PENDING" className="tap inline-flex items-center justify-end text-sm font-semibold text-primary hover:underline">View all</Link>
           </div>
           {s.pending.length === 0 ? (
             <p className="rounded-lg bg-cream-200 p-4 text-sm text-muted-foreground">Nothing waiting — every registration has been reviewed. ☕</p>

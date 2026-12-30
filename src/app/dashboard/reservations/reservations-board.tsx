@@ -77,7 +77,7 @@ function Inner({ date, today, slug, tables, rows }: { date: string; today: strin
           <span className="text-muted-foreground"><b className="text-foreground">{guests}</b> guests expected</span>
           <div className="inline-flex rounded-lg border bg-cream-200 p-0.5">
             {(["ALL", "OPEN"] as const).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className={cn("rounded-md px-3 py-1 text-sm font-semibold", filter === f ? "bg-card text-cherry-700 shadow-sm" : "text-ink-500")}>{f === "ALL" ? "All" : "Active"}</button>
+              <button key={f} onClick={() => setFilter(f)} className={cn("tap rounded-md px-3 py-1 text-sm font-semibold", filter === f ? "bg-card text-cherry-700 shadow-sm" : "text-ink-500")}>{f === "ALL" ? "All" : "Active"}</button>
             ))}
           </div>
         </div>
@@ -97,7 +97,7 @@ function Inner({ date, today, slug, tables, rows }: { date: string; today: strin
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold uppercase", STATUS[r.status])}>{r.status.replace("_", " ").toLowerCase()}</span></p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-1"><Users className="size-3.5" /> {r.partySize} · {r.table.label || `Table ${r.table.number}`}</span>
-                    <a href={`tel:${r.guestPhone}`} className="inline-flex items-center gap-1 hover:text-primary"><Phone className="size-3.5" /> {r.guestPhone}</a>
+                    <a href={`tel:${r.guestPhone}`} className="tap inline-flex items-center gap-1 hover:text-primary"><Phone className="size-3.5" /> {r.guestPhone}</a>
                   </p>
                   {r.note && <p className="mt-1 text-sm italic">“{r.note}”</p>}
                   {r.declineReason && <p className="mt-1 text-xs text-muted-foreground">Declined: {r.declineReason}</p>}

@@ -115,7 +115,7 @@ function Page({ data }: { data: Data }) {
           {data.reservations.enabled && data.tables.length > 0 ? <Reserve data={data} hours={hours} /> : (
             <p className="rounded-xl border border-dashed py-10 text-center text-muted-foreground">
               {data.reservations.enabled ? "This café hasn't set up its tables yet." : "Online reservations are paused. Please call the café to book."}
-              {cafe.phones[0] && <a href={`tel:${cafe.phones[0]}`} className="mt-2 block font-semibold text-primary">{cafe.phones[0]}</a>}
+              {cafe.phones[0] && <a href={`tel:${cafe.phones[0]}`} className="tap mt-2 flex items-center font-semibold text-primary">{cafe.phones[0]}</a>}
             </p>
           )}
         </section>
@@ -146,7 +146,7 @@ function Page({ data }: { data: Data }) {
               </ul>
               <div className="mt-5 space-y-2 border-t pt-4 text-[15px]">
                 <p className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-cherry-600" /><span>{[cafe.addressLine, cafe.locality, cafe.landmark ? `near ${cafe.landmark}` : null, cafe.city].filter(Boolean).join(", ")}</span></p>
-                {cafe.phones.map((p) => <a key={p} href={`tel:${p}`} className="flex items-center gap-2 font-semibold text-primary hover:underline"><Phone className="size-4" /> {p}</a>)}
+                {cafe.phones.map((p) => <a key={p} href={`tel:${p}`} className="tap flex items-center gap-2 font-semibold text-primary hover:underline"><Phone className="size-4" /> {p}</a>)}
                 {social.instagram && <a href={`https://instagram.com/${social.instagram.replace("@", "")}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-semibold text-primary hover:underline"><AtSign className="size-4" /> {social.instagram}</a>}
                 {social.website && <a href={social.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-semibold text-primary hover:underline"><ExternalLink className="size-4" /> Website</a>}
               </div>

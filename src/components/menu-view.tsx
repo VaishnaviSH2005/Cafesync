@@ -57,10 +57,10 @@ export function MenuView({ menu, onAdd, onRemove, inCart, compact, wide, app }: 
         <div className="relative min-w-44 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-300" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={w("Search the menu…")} aria-label="Search the menu"
-            className="h-10 w-full rounded-full border border-input bg-card pr-4 pl-9 text-sm outline-none focus:border-cherry-400 focus:ring-4 focus:ring-cherry-100" />
+            className="h-11 w-full rounded-full border border-input bg-card pr-4 pl-9 text-sm outline-none focus:border-cherry-400 focus:ring-4 focus:ring-cherry-100" />
         </div>
         <button onClick={() => setVegOnly((v) => !v)} aria-pressed={vegOnly}
-          className={cn("inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold", vegOnly ? "border-green-600 bg-green-50 text-green-800" : "bg-card hover:bg-cream-200")}>
+          className={cn("inline-flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold", vegOnly ? "border-green-600 bg-green-50 text-green-800" : "bg-card hover:bg-cream-200")}>
           <span className="inline-flex size-4 items-center justify-center rounded-[3px] border-[1.5px] border-green-600"><span className="size-2 rounded-full bg-green-600" /></span> {w("Veg only")}
         </button>
         {hasKn && !guest && (
@@ -75,7 +75,7 @@ export function MenuView({ menu, onAdd, onRemove, inCart, compact, wide, app }: 
       <div className={cn("no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4", app ? "pb-3" : "mb-6 pb-1")} role="tablist" aria-label="Menu categories">
         {[{ id: "all", name: w("All"), nameKn: null }, ...menu].map((c) => (
           <button key={c.id} role="tab" aria-selected={active === c.id} onClick={() => choose(c.id)}
-            className={cn("shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors", active === c.id ? "border-cherry-600 bg-cherry-600 text-white" : "bg-card hover:bg-cream-200")}>{t(c.name, c.nameKn)}</button>
+            className={cn("min-h-11 shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors", active === c.id ? "border-cherry-600 bg-cherry-600 text-white" : "bg-card hover:bg-cream-200")}>{t(c.name, c.nameKn)}</button>
         ))}
       </div>
       </div>
@@ -120,14 +120,14 @@ export function MenuView({ menu, onAdd, onRemove, inCart, compact, wide, app }: 
                             : <span className="flex size-full items-center justify-center text-cream-400"><UtensilsCrossed className="size-7" /></span>}
                         </div>
                         {onAdd && onRemove && inCart?.[i.id] ? (
-                          <div className={cn("relative inline-flex h-10 w-24 items-center justify-between overflow-hidden rounded-lg border-2 border-cherry-600 bg-cherry-600 font-bold text-white", app && "-mt-7 shadow-md")}>
-                            <button type="button" aria-label={`Remove one ${i.name}`} onClick={() => onRemove(i)} className="flex h-full w-9 items-center justify-center"><Minus className="size-4" /></button>
+                          <div className={cn("relative inline-flex h-11 w-28 items-center justify-between overflow-hidden rounded-lg border-2 border-cherry-600 bg-cherry-600 font-bold text-white", app && "-mt-7 shadow-md")}>
+                            <button type="button" aria-label={`Remove one ${i.name}`} onClick={() => onRemove(i)} className="flex h-full w-10 items-center justify-center"><Minus className="size-4" /></button>
                             <span aria-live="polite">{inCart[i.id]}</span>
-                            <button type="button" aria-label={`Add ${i.name}`} disabled={!i.isAvailable} onClick={() => onAdd(i)} className="flex h-full w-9 items-center justify-center"><Plus className="size-4" /></button>
+                            <button type="button" aria-label={`Add ${i.name}`} disabled={!i.isAvailable} onClick={() => onAdd(i)} className="flex h-full w-10 items-center justify-center"><Plus className="size-4" /></button>
                           </div>
                         ) : onAdd && (
                           <button type="button" disabled={!i.isAvailable} onClick={() => onAdd(i)} aria-label={`Add ${i.name}`}
-                            className={cn("relative inline-flex h-10 w-24 items-center justify-center gap-1 rounded-lg border-2 border-cherry-600 bg-cherry-50 text-sm font-bold text-cherry-700 transition-colors enabled:hover:bg-cherry-600 enabled:hover:text-white disabled:cursor-not-allowed disabled:border-cream-300 disabled:bg-cream-200 disabled:text-ink-300", app && "-mt-7 shadow-md")}>
+                            className={cn("relative inline-flex h-11 w-28 items-center justify-center gap-1 rounded-lg border-2 border-cherry-600 bg-cherry-50 text-sm font-bold text-cherry-700 transition-colors enabled:hover:bg-cherry-600 enabled:hover:text-white disabled:cursor-not-allowed disabled:border-cream-300 disabled:bg-cream-200 disabled:text-ink-300", app && "-mt-7 shadow-md")}>
                             {inCart?.[i.id] ? w("{n} added", { n: inCart[i.id] }) : <><Plus className="size-4" /> {w("Add")}</>}
                           </button>
                         )}
@@ -144,7 +144,7 @@ export function MenuView({ menu, onAdd, onRemove, inCart, compact, wide, app }: 
       {app && menu.length > 1 && (
         <>
           <button type="button" onClick={() => setIndex(true)}
-            className={cn("fixed right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-ink-900 px-5 text-sm font-bold text-cream-50 shadow-xl", Object.keys(inCart ?? {}).length ? "bottom-36" : "bottom-20")}>
+            className={cn("fixed right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-ink-900 px-5 text-sm font-bold text-cream-50 shadow-xl", Object.keys(inCart ?? {}).length ? "bottom-40" : "bottom-20")}>
             <BookOpen className="size-4" /> {w("Menu")}
           </button>
           <Modal open={index} onClose={() => setIndex(false)} title={w("Menu")}>

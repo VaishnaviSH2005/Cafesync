@@ -71,7 +71,8 @@ test("a café registers, is approved, takes a table order and bills it", async (
     const admin = await signIn(browser, E2E_ADMIN.email, E2E_ADMIN.password);
     await admin.goto(`/admin/cafes?q=${encodeURIComponent(CAFE)}`);
     await admin.getByRole("link", { name: CAFE }).first().click();
-    await admin.getByRole("button", { name: "Approve" }).click();
+    await admin.waitForURL(/\/admin\/cafes\/[0-9a-f-]{36}/);
+    await admin.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(admin.getByRole("button", { name: "Suspend…" })).toBeVisible();
     await admin.context().close();
   });
@@ -91,7 +92,7 @@ test("a café registers, is approved, takes a table order and bills it", async (
   });
 
   await test.step("UPI payments is a paid add-on that the platform switches on", async () => {
-    await owner.goto("/dashboard/settings");
+    await owner.goto("/dashboard/settings?tab=billing");
     await expect(owner.getByText(/Not included in the Free, Basic or Pro plan/)).toBeVisible();
     await expect(owner.getByPlaceholder("yourcafe@okaxis")).toHaveCount(0);
     await shot(owner, "upi-locked");
@@ -108,7 +109,7 @@ test("a café registers, is approved, takes a table order and bills it", async (
   });
 
   await test.step("owner uploads their payment scanner", async () => {
-    await owner.goto("/dashboard/settings");
+    await owner.goto("/dashboard/settings?tab=billing");
     const scanner = await QRCode.toBuffer("upi://pay?pa=e2ekaapi@okaxis&pn=E2E%20Kaapi", { width: 500 });
     const billing = owner.locator("section, div").filter({ has: owner.getByText("Your payment scanner", { exact: true }) }).last();
     await billing.locator('input[type="file"]').setInputFiles({ name: "scanner.png", mimeType: "image/png", buffer: scanner });
@@ -120,7 +121,7 @@ test("a café registers, is approved, takes a table order and bills it", async (
   });
 
   await test.step("owner asks guests for their mobile number", async () => {
-    await owner.goto("/dashboard/settings");
+    await owner.goto("/dashboard/settings?tab=ordering");
     await owner.getByRole("switch", { name: "Ask guests for their mobile number" }).click();
     await owner.locator("section").filter({ has: owner.getByRole("heading", { name: "Ordering rules" }) }).getByRole("button", { name: "Save" }).click();
     await expect.poll(async () => (await (await owner.request.get("/api/v1/settings")).json()).requirePhone).toBe(true);
@@ -146,10 +147,10 @@ test("a café registers, is approved, takes a table order and bills it", async (
     // Food-app stepper: add one more, take it off again, and the bottom bar is there.
     await phone.getByRole("button", { name: "Add Benne Dose" }).click();
     await phone.getByRole("button", { name: "Remove one Benne Dose" }).click();
-    await expect(phone.getByRole("button", { name: /View order · 1/ })).toBeVisible();
+    await expect(phone.getByRole("button", { name: /1 item.*View cart/ })).toBeVisible();
     await expect(phone.getByRole("button", { name: "Waiter" })).toBeVisible();
     if (process.env.E2E_SHOTS) await phone.screenshot({ path: `${process.env.E2E_SHOTS}/guest-app.png` });
-    await phone.getByRole("button", { name: /View order/ }).click();
+    await phone.getByRole("button", { name: /View cart/ }).click();
     await phone.getByRole("button", { name: "Place order" }).click();
     await expect(phone.getByRole("heading", { name: "Your orders" })).toBeVisible();
     await expect(phone.getByRole("heading", { name: "Your bill" })).toBeVisible();
@@ -314,7 +315,7 @@ test("a café registers, is approved, takes a table order and bills it", async (
     await expect(owner).toHaveURL(/tables\/qr\?only=takeaway/);
     await expect(owner.locator("article")).toHaveCount(1);
 
-    await owner.goto("/dashboard/settings");
+    await owner.goto("/dashboard/settings?tab=ordering");
     await owner.getByText("Pay first for takeaway orders").click();
     const saved = owner.waitForResponse((r) => r.url().includes("/api/v1/settings") && r.request().method() === "PATCH");
     await owner.getByRole("button", { name: "Save" }).nth(1).click(); // the Ordering rules card

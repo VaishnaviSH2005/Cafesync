@@ -10,6 +10,10 @@
 # so one project can never read another's data.
 name: cafeos
 
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 x-database-urls: &database-urls
   DATABASE_URL: postgresql://cafeos_app:${CAFEOS_APP_PASSWORD:?set in docker/.env}@${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}/${DB_NAME:-cafeos}
   ADMIN_DATABASE_URL: postgresql://cafeos_admin:${CAFEOS_ADMIN_PASSWORD:?set in docker/.env}@${DB_HOST:-host.docker.internal}:${DB_PORT:-5432}/${DB_NAME:-cafeos}
@@ -17,8 +21,10 @@ x-database-urls: &database-urls
 services:
   migrate:
     build: { context: .., target: tools }
-    image: cafeos-tools
-    environment: *database-urls
+    environment:
+      <<: *database-urls
+      SEED_DEMO: "false" # a live server never gets the demo accounts, whose passwords are public
+    logging: *logging
     extra_hosts: ["host.docker.internal:host-gateway"] # lets the container reach Postgres running on the server itself
     command: ["npx", "prisma", "migrate", "deploy"]
 
@@ -28,8 +34,9 @@ services:
       target: app
       args:
         NEXT_PUBLIC_APP_URL: ${APP_URL:?set in docker/.env}
-    image: cafeos-app
     restart: unless-stopped
+    mem_limit: ${APP_MEMORY:-1g} # so a busy day here can't starve the other projects
+    security_opt: ["no-new-privileges:true"]
     environment:
       <<: *database-urls
       AUTH_SECRET: ${AUTH_SECRET:?set in docker/.env}
@@ -39,18 +46,24 @@ services:
       CRON_SECRET: ${CRON_SECRET:?set in docker/.env}
       NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
       NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_REVIEW_TEMPLATE: ${WHATSAPP_REVIEW_TEMPLATE:-review_request}
+      WHATSAPP_TEMPLATE_LANG: ${WHATSAPP_TEMPLATE_LANG:-en}
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
       - "127.0.0.1:${HTTP_PORT:-3000}:3000" # give every project its own port; Nginx is the only way in
     volumes:
       - uploads:/data/uploads
-    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    logging: *logging
     depends_on:
       migrate: { condition: service_completed_successfully }
 
   cron:
     image: alpine:3.21
     restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
     environment:
       CRON_SECRET: ${CRON_SECRET}
     command:

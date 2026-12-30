@@ -98,9 +98,11 @@ export function FloorPlan({
           ))}
         </div>
       )}
+    {/* On a phone the room keeps its size and slides sideways, so tables stay big enough to tap. */}
+    <div className="overflow-x-auto">
     <div
       ref={plan}
-      className={cn("relative aspect-[16/10] w-full touch-manipulation overflow-hidden rounded-2xl border-2 border-cream-300 select-none", className)}
+      className={cn("relative aspect-[16/10] w-full pointer-coarse:min-w-[34rem] touch-manipulation overflow-hidden rounded-2xl border-2 border-cream-300 select-none", className)}
       style={{
         backgroundColor: "#f6ecd9",
         backgroundImage: "linear-gradient(rgba(155,27,48,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(155,27,48,.05) 1px, transparent 1px), radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.55), transparent 70%)",
@@ -198,6 +200,7 @@ export function FloorPlan({
       </AnimatePresence>
 
       {hint && placed.length === 0 && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-medium text-ink-400">{hint}</div>}
+    </div>
     </div>
     </div>
   );

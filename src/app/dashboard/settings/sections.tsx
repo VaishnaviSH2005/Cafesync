@@ -12,7 +12,7 @@ export function SettingsMenu({ current, allowed }: { current: SectionKey; allowe
   const term = q.trim().toLowerCase();
   const shown = SECTIONS.filter((s) => allowed.includes(s.key) && (!term || `${s.label} ${s.words}`.toLowerCase().includes(term)));
   return (
-    <aside className="space-y-3 lg:sticky lg:top-20">
+    <aside className="min-w-0 space-y-3 lg:sticky lg:top-20">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a setting…" aria-label="Find a setting"
